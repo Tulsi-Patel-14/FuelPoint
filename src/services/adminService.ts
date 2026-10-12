@@ -515,6 +515,8 @@ export const adminService = {
     };
   },
   getNotifications: async (): Promise<Notification[]> => fetchApi('/notifications'),
+  markNotificationRead: async (id: string): Promise<any> => fetchApi(`/notifications/${id}/read`, { method: 'PATCH' }),
+  markAllNotificationsRead: async (): Promise<any> => fetchApi('/notifications/mark-all-read', { method: 'POST' }),
   getProfile: async () => fetchApi('/profile'),
   getToday: () => new Date(),
   getReportSummary: async (params?: { startDate?: string; endDate?: string }): Promise<ReportSummaryResponse> => {

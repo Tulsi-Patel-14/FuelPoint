@@ -37,6 +37,7 @@ const icons = {
 const filters = [
   { key: "all", label: "All" },
   { key: "unread", label: "Unread" },
+  { key: "read", label: "Read" },
   { key: "registration", label: "Registrations" },
   { key: "system", label: "System" },
 ] as const;
@@ -46,7 +47,7 @@ function NotificationsPage() {
   const [filter, setFilter] = useState<string>("all");
 
   const list = notifications.filter((n) =>
-    filter === "all" ? true : filter === "unread" ? !n.read : n.type === filter,
+    filter === "all" ? true : filter === "unread" ? !n.read : filter === "read" ? n.read : n.type === filter,
   );
 
   return (
