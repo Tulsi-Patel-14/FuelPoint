@@ -1,8 +1,15 @@
 import { Link } from "@tanstack/react-router";
 import type { LucideIcon } from "lucide-react";
-import { ArrowDownRight, ArrowUpRight } from "lucide-react";
+import { ArrowDownRight, ArrowUpRight, Banknote, CreditCard, Fuel, Smartphone, Wallet } from "lucide-react";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
+import {
+  normalizeFuelType,
+  normalizeGroupFuelType,
+  normalizePaymentType,
+  type GroupFuelType,
+  type PaymentType,
+} from "@/services/adminService";
 
 export function PageHeader({
   title,
@@ -175,13 +182,86 @@ export function StatusBadge({ status }: { status: string }) {
   );
 }
 
-export function GroupPill({ name, percent }: { name: string; percent: number }) {
+export function GroupPill({
+  name,
+  percent,
+  fuelType,
+}: {
+  name: string;
+  percent: number;
+  fuelType?: GroupFuelType | undefined;
+}) {
   return (
     <span className="inline-flex items-center gap-1.5 rounded-full bg-accent px-2.5 py-1 text-xs font-medium text-accent-foreground">
       {name}
       <span className="rounded-full bg-primary/12 px-1.5 text-[11px] font-semibold text-primary">
         {percent}%
       </span>
+      {fuelType && fuelType !== "All" && (
+        <span className="text-[11px] text-muted-foreground">· {fuelType}</span>
+      )}
+    </span>
+  );
+}
+
+const fuelBadgeTones: Record<GroupFuelType, string> = {
+  All: "bg-muted text-muted-foreground",
+  Petrol: "bg-amber-500/12 text-amber-700 dark:text-amber-400",
+  Diesel: "bg-sky-500/12 text-sky-700 dark:text-sky-400",
+  CNG: "bg-emerald-500/12 text-emerald-700 dark:text-emerald-400",
+};
+
+export function FuelBadge({ fuel }: { fuel?: string | null | undefined }) {
+  if (!fuel || !String(fuel).trim()) return null;
+  const groupFuel = normalizeGroupFuelType(fuel);
+  const resolved = groupFuel ?? normalizeFuelType(fuel);
+  if (!resolved) return null;
+  const label = resolved === "All" ? "All Fuels" : resolved;
+  const toneClass =
+    resolved in fuelBadgeTones
+      ? fuelBadgeTones[resolved as GroupFuelType]
+      : "bg-muted text-muted-foreground";
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold",
+        toneClass,
+      )}
+    >
+      <Fuel className="size-3" />
+      {label}
+    </span>
+  );
+}
+
+const paymentBadgeConfig: Record<PaymentType, { icon: LucideIcon; className: string }> = {
+  Cash: { icon: Banknote, className: "bg-teal/12 text-teal" },
+  UPI: { icon: Smartphone, className: "bg-violet-500/12 text-violet-700 dark:text-violet-400" },
+  Card: { icon: CreditCard, className: "bg-blue-500/12 text-blue-700 dark:text-blue-400" },
+  Online: { icon: Wallet, className: "bg-indigo-500/12 text-indigo-700 dark:text-indigo-400" },
+};
+
+export function PaymentTypeBadge({
+  paymentType,
+}: {
+  paymentType?: PaymentType | string | null | undefined;
+}) {
+  const normalized = normalizePaymentType(paymentType);
+  if (!normalized) return null;
+  const cfg =
+    normalized in paymentBadgeConfig
+      ? paymentBadgeConfig[normalized as PaymentType]
+      : { icon: Wallet, className: "bg-muted text-muted-foreground" };
+  const Icon = cfg.icon;
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold",
+        cfg.className,
+      )}
+    >
+      <Icon className="size-3" />
+      {normalized}
     </span>
   );
 }

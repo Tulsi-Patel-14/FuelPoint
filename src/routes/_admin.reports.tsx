@@ -1,19 +1,37 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { Download, FileSpreadsheet, Loader2 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { Download, FileSpreadsheet, Loader2, X } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { DataTable } from "@/components/admin/DataTable";
-import { PageHeader, Panel, StatCard, StatusBadge } from "@/components/admin/primitives";
+import {
+  FuelBadge,
+  PageHeader,
+  Panel,
+  PaymentTypeBadge,
+  StatCard,
+  StatusBadge,
+} from "@/components/admin/primitives";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   adminService,
+  extractFuelType,
+  extractPaymentType,
   formatCurrency,
   formatDate,
   formatDateTime,
   formatNumber,
+  FUEL_TYPE_OPTIONS,
+  PAYMENT_TYPE_OPTIONS,
   rangeBounds,
   type Pagination,
   type RangeKey,
@@ -59,9 +77,15 @@ type Category = (typeof categories)[number]["key"];
 
 function ReportsPage() {
   const [range, setRange] = useState<RangeKey>("month");
-  const [from, setFrom] = useState("2026-09-01");
-  const [to, setTo] = useState("2026-10-07");
+  const [from, setFrom] = useState(() => {
+    const d = new Date();
+    d.setDate(d.getDate() - 29);
+    return d.toISOString().slice(0, 10);
+  });
+  const [to, setTo] = useState(() => new Date().toISOString().slice(0, 10));
   const [category, setCategory] = useState<Category>("transactions");
+  const [fuelFilter, setFuelFilter] = useState<string>("all");
+  const [paymentFilter, setPaymentFilter] = useState<string>("all");
 
   // Server-side pagination & table state
   const [page, setPage] = useState(1);
@@ -78,28 +102,68 @@ function ReportsPage() {
   const [isLoadingSummary, setIsLoadingSummary] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
 
+  const summaryReqRef = useRef(0);
+  const tableReqRef = useRef(0);
+
   const bounds = useMemo(() => rangeBounds(range, from, to), [range, from, to]);
 
-  // Reset page when category or range changes
-  useEffect(() => {
+  const showFuelFilter =
+    category === "transactions" || category === "discount" || category === "groups";
+  const showPaymentFilter = category === "transactions" || category === "discount";
+  const hasActiveFilters =
+    (showFuelFilter && fuelFilter !== "all") ||
+    (showPaymentFilter && paymentFilter !== "all");
+
+  const handleCategoryChange = (next: Category) => {
+    setCategory(next);
     setPage(1);
-  }, [category, range, from, to]);
+  };
+
+  const handleRangeChange = (next: RangeKey) => {
+    setRange(next);
+    setPage(1);
+  };
+
+  const handleFuelChange = (next: string) => {
+    setFuelFilter(next);
+    setPage(1);
+  };
+
+  const handlePaymentChange = (next: string) => {
+    setPaymentFilter(next);
+    setPage(1);
+  };
+
+  const handleResetFilters = () => {
+    setFuelFilter("all");
+    setPaymentFilter("all");
+    setPage(1);
+  };
 
   // 1. Fetch Summary for Top Cards
   const fetchSummary = useCallback(async () => {
+    const reqId = ++summaryReqRef.current;
     setIsLoadingSummary(true);
     try {
       const data = await adminService.getReportSummary({
         startDate: bounds.start.toISOString(),
         endDate: bounds.end.toISOString(),
+        fuelType: showFuelFilter && fuelFilter !== "all" ? fuelFilter : undefined,
+        paymentType: showPaymentFilter && paymentFilter !== "all" ? paymentFilter : undefined,
       });
-      setSummaryData(data);
+      if (reqId === summaryReqRef.current) {
+        setSummaryData(data);
+      }
     } catch (err: any) {
-      console.error("Failed to load report summary", err);
+      if (reqId === summaryReqRef.current) {
+        console.error("Failed to load report summary", err);
+      }
     } finally {
-      setIsLoadingSummary(false);
+      if (reqId === summaryReqRef.current) {
+        setIsLoadingSummary(false);
+      }
     }
-  }, [bounds]);
+  }, [bounds, fuelFilter, paymentFilter, showFuelFilter, showPaymentFilter]);
 
   useEffect(() => {
     fetchSummary();
@@ -107,6 +171,7 @@ function ReportsPage() {
 
   // 2. Fetch Server-side Paginated Data for Table
   const fetchTableData = useCallback(async () => {
+    const reqId = ++tableReqRef.current;
     setIsLoadingTable(true);
     try {
       const res = await adminService.getReportData({
@@ -115,16 +180,24 @@ function ReportsPage() {
         endDate: bounds.end.toISOString(),
         page,
         limit: pageSize,
+        fuelType: showFuelFilter && fuelFilter !== "all" ? fuelFilter : undefined,
+        paymentType: showPaymentFilter && paymentFilter !== "all" ? paymentFilter : undefined,
       });
-      setTableRows(res.data);
-      setPagination(res.pagination);
+      if (reqId === tableReqRef.current) {
+        setTableRows(res.data);
+        setPagination(res.pagination);
+      }
     } catch (err: any) {
-      console.error("Failed to load report data", err);
-      toast.error(err.message || "Failed to load report data");
+      if (reqId === tableReqRef.current) {
+        console.error("Failed to load report data", err);
+        toast.error(err.message || "Failed to load report data");
+      }
     } finally {
-      setIsLoadingTable(false);
+      if (reqId === tableReqRef.current) {
+        setIsLoadingTable(false);
+      }
     }
-  }, [category, bounds, page, pageSize]);
+  }, [category, bounds, page, pageSize, fuelFilter, paymentFilter, showFuelFilter, showPaymentFilter]);
 
   useEffect(() => {
     fetchTableData();
@@ -183,6 +256,8 @@ function ReportsPage() {
         startDate: bounds.start.toISOString(),
         endDate: bounds.end.toISOString(),
         format: kind,
+        fuelType: showFuelFilter && fuelFilter !== "all" ? fuelFilter : undefined,
+        paymentType: showPaymentFilter && paymentFilter !== "all" ? paymentFilter : undefined,
       });
       toast.success(`${kind === "csv" ? "CSV" : "Excel"} report downloaded`, {
         description: `${formatDate(bounds.start.toISOString())} → ${formatDate(bounds.end.toISOString())}`,
@@ -202,7 +277,7 @@ function ReportsPage() {
         subtitle="Date-ranged reporting across customers, workers, scans, discounts and groups."
       />
 
-      <Tabs value={category} onValueChange={(v) => setCategory(v as Category)}>
+      <Tabs value={category} onValueChange={(v) => handleCategoryChange(v as Category)}>
         <TabsList>
           {categories.map((c) => (
             <TabsTrigger key={c.key} value={c.key}>
@@ -249,7 +324,7 @@ function ReportsPage() {
             {rangeOptions.map((r) => (
               <button
                 key={r.key}
-                onClick={() => setRange(r.key)}
+                onClick={() => handleRangeChange(r.key)}
                 className={
                   range === r.key
                     ? "rounded-md bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground shadow-sm"
@@ -270,7 +345,10 @@ function ReportsPage() {
                   id="from"
                   type="date"
                   value={from}
-                  onChange={(e) => setFrom(e.target.value)}
+                  onChange={(e) => {
+                    setFrom(e.target.value);
+                    setPage(1);
+                  }}
                   className="w-40"
                 />
               </div>
@@ -282,10 +360,53 @@ function ReportsPage() {
                   id="to"
                   type="date"
                   value={to}
-                  onChange={(e) => setTo(e.target.value)}
+                  onChange={(e) => {
+                    setTo(e.target.value);
+                    setPage(1);
+                  }}
                   className="w-40"
                 />
               </div>
+            </div>
+          )}
+          {(showFuelFilter || showPaymentFilter) && (
+            <div className="flex flex-wrap items-center gap-2">
+              {showFuelFilter && (
+                <Select value={fuelFilter} onValueChange={handleFuelChange}>
+                  <SelectTrigger className="w-36">
+                    <SelectValue placeholder="All fuels" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All fuels</SelectItem>
+                    {FUEL_TYPE_OPTIONS.map((fuel) => (
+                      <SelectItem key={fuel} value={fuel}>
+                        {fuel}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
+              {showPaymentFilter && (
+                <Select value={paymentFilter} onValueChange={handlePaymentChange}>
+                  <SelectTrigger className="w-36">
+                    <SelectValue placeholder="All payments" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All payments</SelectItem>
+                    {PAYMENT_TYPE_OPTIONS.map((opt) => (
+                      <SelectItem key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
+              {hasActiveFilters && (
+                <Button variant="ghost" size="sm" onClick={handleResetFilters}>
+                  <X className="size-3.5" />
+                  Reset filters
+                </Button>
+              )}
             </div>
           )}
           <p className="ml-auto text-xs text-muted-foreground">
@@ -347,6 +468,7 @@ function ReportsPage() {
               emptyMessage="No groups found."
               columns={[
                 { key: "name", header: "Group", sortValue: (g) => g.name, render: (g) => <span className="font-medium">{g.name}</span> },
+                { key: "fuelType", header: "Fuel type", sortValue: (g) => g.fuelType ?? g.fuel ?? "", render: (g) => (g.fuelType || g.fuel) ? <FuelBadge fuel={g.fuelType || g.fuel} /> : <span className="text-muted-foreground">—</span> },
                 { key: "discount", header: "Discount %", sortValue: (g) => g.discountPercent, render: (g) => `${g.discountPercent}%` },
                 { key: "customers", header: "Customers", sortValue: (g) => g.customers, render: (g) => formatNumber(g.customers) },
                 { key: "transactions", header: "Transactions", sortValue: (g) => g.transactions, render: (g) => formatNumber(g.transactions) },
@@ -399,12 +521,24 @@ function ReportsPage() {
                 },
               }}
               isLoading={isLoadingTable}
-              emptyMessage="No transactions in this range."
+              emptyMessage={
+                hasActiveFilters
+                  ? "No transactions match the selected filters."
+                  : "No transactions in this range."
+              }
               columns={[
                 { key: "id", header: "Txn", sortValue: (t) => t.id, render: (t) => <span className="font-mono text-xs text-muted-foreground">{t.id}</span> },
                 { key: "date", header: "Date", sortValue: (t) => t.createdAt, render: (t) => <span className="text-muted-foreground">{formatDateTime(t.createdAt)}</span> },
                 { key: "customer", header: "Customer", sortValue: (t) => t.customerName, render: (t) => <span className="font-medium">{t.customerName}</span> },
                 { key: "worker", header: "Worker", sortValue: (t) => t.workerName, render: (t) => t.workerName },
+                { key: "fuel", header: "Fuel", sortValue: (t) => extractFuelType(t) ?? "", render: (t) => {
+                  const fuelVal = extractFuelType(t);
+                  return fuelVal ? <FuelBadge fuel={fuelVal} /> : <span className="text-muted-foreground">—</span>;
+                } },
+                { key: "payment", header: "Payment", sortValue: (t) => extractPaymentType(t) ?? "", render: (t) => {
+                  const payVal = extractPaymentType(t);
+                  return payVal ? <PaymentTypeBadge paymentType={payVal} /> : <span className="text-muted-foreground">—</span>;
+                } },
                 { key: "amount", header: "Amount", sortValue: (t) => t.amount, render: (t) => <span className="font-medium">{formatCurrency(t.amount)}</span> },
                 { key: "discount", header: "Discount", sortValue: (t) => t.discountAmount, render: (t) => <span className="font-medium text-teal">-{formatCurrency(t.discountAmount)} ({t.discountPercent}%)</span> },
               ]}
