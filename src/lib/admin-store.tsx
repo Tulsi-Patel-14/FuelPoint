@@ -5,10 +5,17 @@ import {
   useEffect,
   useMemo,
   useState,
+  type Context,
   type ReactNode,
 } from "react";
-import { adminService, DEFAULT_GROUP_ID, setToken, type CustomerQueryParams, type WorkerQueryParams } from "@/services/adminService";
-import type { AdminProfile, Customer, Group, Notification, Transaction, Worker } from "@/services/types";
+import {
+  adminService,
+  DEFAULT_GROUP_ID,
+  setToken,
+  type CustomerQueryParams,
+  type WorkerQueryParams,
+} from "@/services/adminService";
+import type { AdminProfile, Customer, Group, Notification, ShiftConfig, Transaction, Worker } from "@/services/types";
 
 interface AdminState {
   authReady: boolean;
@@ -20,6 +27,7 @@ interface AdminState {
   customers: Customer[];
   workers: Worker[];
   groups: Group[];
+  shifts: ShiftConfig[];
   transactions: Transaction[];
   notifications: Notification[];
   unreadCount: number;
@@ -36,9 +44,14 @@ interface AdminState {
   getCustomers: (params?: CustomerQueryParams) => Promise<Customer[]>;
   getWorkers: (params?: WorkerQueryParams) => Promise<Worker[]>;
   getGroups: () => Promise<Group[]>;
+  refreshShifts: () => Promise<ShiftConfig[]>;
 }
 
-const AdminContext = createContext<AdminState | null>(null);
+const ADMIN_CONTEXT_KEY = "__FUELPOINT_ADMIN_CONTEXT__";
+const AdminContext: Context<AdminState | null> =
+  ((globalThis as Record<string, unknown>)[ADMIN_CONTEXT_KEY] as Context<AdminState | null> | undefined) ??
+  createContext<AdminState | null>(null);
+(globalThis as Record<string, unknown>)[ADMIN_CONTEXT_KEY] = AdminContext;
 
 const AUTH_KEY = "fuelpoint-admin-authed";
 
@@ -47,16 +60,17 @@ export function AdminProvider({ children }: { children: ReactNode }) {
   const [authed, setAuthed] = useState(false);
   
   const [profile, setProfile] = useState<AdminProfile>({
-    name: "Admin",
-    email: "admin@fuelpoint.com",
+    name: "",
+    email: "",
     phone: "",
-    role: "Administrator",
+    role: "",
     location: "",
-    joinedAt: new Date().toISOString(),
-    initials: "A",
+    joinedAt: "",
+    initials: "",
   });
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [groups, setGroups] = useState<Group[]>([]);
+  const [shifts, setShifts] = useState<ShiftConfig[]>([]);
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [workers, setWorkers] = useState<Worker[]>([]);
   const [transactions, setTransactions] = useState<Transaction[]>([]);
@@ -108,7 +122,8 @@ export function AdminProvider({ children }: { children: ReactNode }) {
           adminService.getGroups().catch(catchError),
           adminService.getNotifications().catch(catchError),
           adminService.getWorkers({ all: true }).catch(catchError),
-          adminService.getTransactions().catch(catchError)
+          adminService.getTransactions().catch(catchError),
+          adminService.getShifts().catch(() => [])
         ]);
         
         setProfile(results[0] || {} as any);
@@ -116,6 +131,7 @@ export function AdminProvider({ children }: { children: ReactNode }) {
         setGroups(results[2] || []);
         setNotifications(results[3] || []);
         setWorkers(results[4] || []);
+        setShifts(Array.isArray(results[6]) ? results[6] : []);
         
         const rawTx = results[5];
         if (rawTx && rawTx.data && Array.isArray(rawTx.data)) {
@@ -315,6 +331,17 @@ export function AdminProvider({ children }: { children: ReactNode }) {
     }
   }, [logout]);
 
+  const refreshShifts = useCallback(async () => {
+    try {
+      const fresh = await adminService.getShifts();
+      setShifts(fresh);
+      return fresh;
+    } catch (err: any) {
+      if (err.message?.includes("401")) logout();
+      throw err;
+    }
+  }, [logout]);
+
   const value: AdminState = {
     authReady,
     authed,
@@ -325,6 +352,7 @@ export function AdminProvider({ children }: { children: ReactNode }) {
     customers,
     workers,
     groups,
+    shifts,
     transactions,
     notifications,
     // @ts-ignore
@@ -357,6 +385,7 @@ export function AdminProvider({ children }: { children: ReactNode }) {
     getCustomers,
     getWorkers,
     getGroups,
+    refreshShifts,
   };
 
   return <AdminContext.Provider value={value}>{children}</AdminContext.Provider>;

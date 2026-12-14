@@ -1,9 +1,16 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { Activity, BadgePercent, Search, UserCheck, Wrench, Pencil, Trash2, Plus } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { HorizontalBarChart } from "@/components/admin/charts";
 import { Column, DataTable } from "@/components/admin/DataTable";
-import { PageHeader, Panel, StatCard, StatusBadge } from "@/components/admin/primitives";
+import {
+  FuelBadge,
+  PageHeader,
+  Panel,
+  PaymentTypeBadge,
+  StatCard,
+  StatusBadge,
+} from "@/components/admin/primitives";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -34,22 +41,36 @@ import {
 } from "@/components/ui/select";
 import { useAdmin } from "@/lib/admin-store";
 import {
+  extractFuelType,
+  extractPaymentType,
   formatCurrency,
   formatDate,
   formatDateTime,
   formatNumber,
+  formatTime12h,
   relativeDays,
   adminService,
+  type ShiftConfig,
   type WorkerSummaryResponse,
   type Pagination,
 } from "@/services/adminService";
 import type { Worker } from "@/services/types";
 
+interface WorkerFormErrors {
+  name?: string | undefined;
+  phone?: string | undefined;
+  email?: string | undefined;
+  password?: string | undefined;
+  confirmPassword?: string | undefined;
+  shift?: string | undefined;
+  status?: string | undefined;
+}
+
 export const Route = createFileRoute("/_admin/workers")({
   validateSearch: (search: Record<string, unknown>) => {
     return {
-      q: (search.q as string) || undefined,
-      highlight: (search.highlight as string) || undefined,
+      q: (search["q"] as string) || undefined,
+      highlight: (search["highlight"] as string) || undefined,
     };
   },
   head: () => ({
@@ -71,7 +92,8 @@ export const Route = createFileRoute("/_admin/workers")({
 
 function WorkersPage() {
   const searchParams = Route.useSearch();
-  const { workers, transactions, saveWorker, deleteWorker, getWorkers } = useAdmin();
+  const navigate = useNavigate();
+  const { workers, shifts, transactions, saveWorker, deleteWorker, getWorkers } = useAdmin();
   const [query, setQuery] = useState(searchParams.q || "");
   const [debouncedQuery, setDebouncedQuery] = useState(searchParams.q || "");
   const [status, setStatus] = useState("all");
@@ -90,22 +112,43 @@ function WorkersPage() {
     totalPages: 1,
   });
   const [isLoading, setIsLoading] = useState(false);
-  
-  // Create selected state holding ID rather than object so it automatically maps, just like Customers.
-  // Wait, workers page uses `selected` holding the entire Worker object!
-  // To handle highlight, let's look up the worker from tableWorkers or workers based on searchParams.highlight inside useEffect.
+
   const [selected, setSelected] = useState<Worker | null>(null);
+  const handledHighlightRef = useRef<string | null>(null);
+
+  const clearHighlightParam = useCallback(() => {
+    if (searchParams.highlight) {
+      navigate({
+        to: "/workers",
+        search: { q: searchParams.q, highlight: undefined },
+        replace: true,
+      });
+    }
+  }, [navigate, searchParams.highlight, searchParams.q]);
+
+  const closeSelected = useCallback(() => {
+    setSelected(null);
+    clearHighlightParam();
+  }, [clearHighlightParam]);
 
   useEffect(() => {
-    if (searchParams.highlight) {
-      const match = tableWorkers.find(w => w.id === searchParams.highlight) || workers.find(w => w.id === searchParams.highlight);
-      if (match) setSelected(match);
+    if (!searchParams.highlight) {
+      handledHighlightRef.current = null;
+      return;
+    }
+    if (handledHighlightRef.current === searchParams.highlight) return;
+    const match =
+      tableWorkers.find((w) => w.id === searchParams.highlight) ||
+      workers.find((w) => w.id === searchParams.highlight);
+    if (match) {
+      handledHighlightRef.current = searchParams.highlight;
+      setSelected(match);
     }
   }, [searchParams.highlight, tableWorkers, workers]);
   
   const [editingWorker, setEditingWorker] = useState<Worker | null>(null);
   const [confirmPassword, setConfirmPassword] = useState("");
-  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [errors, setErrors] = useState<WorkerFormErrors>({});
   
   const [isSaving, setIsSaving] = useState(false);
   const [deletingWorker, setDeletingWorker] = useState<Worker | null>(null);
@@ -169,6 +212,35 @@ function WorkersPage() {
     fetchTableWorkers();
   }, [fetchTableWorkers]);
 
+  const shiftOptions = useMemo<ShiftConfig[]>(() => {
+    const validBackendShifts = shifts.filter((s) => s.name.trim().length > 0);
+    if (validBackendShifts.length > 0) {
+      return validBackendShifts;
+    }
+    const derived = Array.from(
+      new Set(workers.map((w) => w.shift?.trim()).filter((v): v is string => Boolean(v))),
+    );
+    return derived.map((name, i) => ({
+      id: `shift-${i + 1}`,
+      name,
+      startTime: "",
+      endTime: "",
+    }));
+  }, [shifts, workers]);
+
+  const formatShiftTiming = useCallback(
+    (shiftName: string): string => {
+      const match = shiftOptions.find(
+        (s) => s.name.toLowerCase() === shiftName.trim().toLowerCase(),
+      );
+      if (!match) return "";
+      const start = formatTime12h(match.startTime);
+      const end = formatTime12h(match.endTime);
+      return start && end ? `${start} – ${end}` : "";
+    },
+    [shiftOptions],
+  );
+
   const augmentedWorkers = useMemo(() => {
     return workers.map((w) => {
       const wTxns = transactions.filter((t) => t.workerId === w.id);
@@ -178,7 +250,7 @@ function WorkersPage() {
       let lastAct = w.lastActivity;
       if (wTxns.length > 0) {
         const sorted = [...wTxns].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
-        lastAct = sorted[0].createdAt;
+        lastAct = sorted[0]?.createdAt ?? lastAct;
       }
 
       return {
@@ -227,7 +299,15 @@ function WorkersPage() {
       key: "shift",
       header: "Shift",
       sortValue: (w) => w.shift,
-      render: (w) => <span className="text-sm">{w.shift}</span>,
+      render: (w) => {
+        const timing = formatShiftTiming(w.shift);
+        return (
+          <div>
+            <span className="text-sm">{w.shift}</span>
+            {timing && <p className="text-[11px] text-muted-foreground">{timing}</p>}
+          </div>
+        );
+      },
     },
     {
       key: "scans",
@@ -299,13 +379,26 @@ function WorkersPage() {
     },
   ];
 
-  const workerTxns = selected
-    ? transactions.filter((t) => t.workerId === selected.id).slice(0, 8)
-    : [];
+  const workerTxns = useMemo(() => {
+    if (!selected) return [];
+    const attached = Array.isArray(selected.transactionsList) ? selected.transactionsList : [];
+    const matched =
+      attached.length > 0
+        ? attached
+        : transactions.filter(
+            (t) =>
+              t.workerId === selected.id ||
+              (t.workerName &&
+                t.workerName.trim().toLowerCase() === selected.name.trim().toLowerCase()),
+          );
+    return [...matched]
+      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+      .slice(0, 8);
+  }, [selected, transactions]);
 
   const validateForm = () => {
     if (!editingWorker) return false;
-    const newErrors: Record<string, string> = {};
+    const newErrors: WorkerFormErrors = {};
     
     if (!editingWorker.name.trim()) newErrors.name = "Full name is required.";
     
@@ -355,7 +448,7 @@ function WorkersPage() {
                 name: "",
                 email: "",
                 phone: "",
-                shift: "Morning",
+                shift: shiftOptions[0]?.name ?? "",
                 status: "active",
                 joinedAt: new Date().toISOString(),
                 scans: 0,
@@ -413,7 +506,13 @@ function WorkersPage() {
               className="w-full bg-transparent text-sm outline-none placeholder:text-muted-foreground"
             />
           </div>
-          <Select value={status} onValueChange={setStatus}>
+          <Select
+            value={status}
+            onValueChange={(val) => {
+              setStatus(val);
+              clearHighlightParam();
+            }}
+          >
             <SelectTrigger className="w-36">
               <SelectValue />
             </SelectTrigger>
@@ -424,15 +523,23 @@ function WorkersPage() {
               <SelectItem value="suspended">Suspended</SelectItem>
             </SelectContent>
           </Select>
-          <Select value={shift} onValueChange={setShift}>
-            <SelectTrigger className="w-36">
+          <Select
+            value={shift}
+            onValueChange={(val) => {
+              setShift(val);
+              clearHighlightParam();
+            }}
+          >
+            <SelectTrigger className="w-40">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">All shifts</SelectItem>
-              <SelectItem value="Morning">Morning</SelectItem>
-              <SelectItem value="Evening">Evening</SelectItem>
-              <SelectItem value="Night">Night</SelectItem>
+              {shiftOptions.map((opt) => (
+                <SelectItem key={opt.id} value={opt.name}>
+                  {opt.name}
+                </SelectItem>
+              ))}
             </SelectContent>
           </Select>
         </div>
@@ -458,14 +565,15 @@ function WorkersPage() {
         />
       </Panel>
 
-      <Dialog open={!!selected} onOpenChange={(o) => !o && setSelected(null)}>
+      <Dialog open={!!selected} onOpenChange={(o) => !o && closeSelected()}>
         <DialogContent className="sm:max-w-xl">
           {selected && (
             <>
               <DialogHeader>
                 <DialogTitle>{selected.name}</DialogTitle>
                 <DialogDescription>
-                  {selected.email} · {selected.id} · {selected.shift} shift · joined {formatDate(selected.joinedAt)}
+                  {selected.email} · {selected.id} · {selected.shift} shift
+                  {formatShiftTiming(selected.shift) ? ` (${formatShiftTiming(selected.shift)})` : ""} · joined {formatDate(selected.joinedAt)}
                 </DialogDescription>
               </DialogHeader>
 
@@ -495,8 +603,10 @@ function WorkersPage() {
                     >
                       <span>
                         <span className="font-medium">{t.customerName}</span>
-                        <span className="block text-xs text-muted-foreground">
-                          {formatDateTime(t.createdAt)} · {t.fuel}
+                        <span className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+                          <span>{formatDateTime(t.createdAt)}</span>
+                          <FuelBadge fuel={extractFuelType(t)} />
+                          <PaymentTypeBadge paymentType={extractPaymentType(t)} />
                         </span>
                       </span>
                       <span className="text-right">
@@ -523,7 +633,7 @@ function WorkersPage() {
                     className="text-destructive hover:bg-destructive/10 hover:text-destructive"
                     onClick={() => {
                       setDeletingWorker(selected);
-                      setSelected(null);
+                      closeSelected();
                     }}
                   >
                     Delete
@@ -534,12 +644,12 @@ function WorkersPage() {
                       setErrors({});
                       setConfirmPassword("");
                       setEditingWorker({ ...selected, password: "" });
-                      setSelected(null);
+                      closeSelected();
                     }}
                   >
                     Edit
                   </Button>
-                  <Button variant="default" onClick={() => setSelected(null)}>
+                  <Button variant="default" onClick={closeSelected}>
                     Close
                   </Button>
                 </div>
@@ -647,16 +757,27 @@ function WorkersPage() {
                     <Label>Shift <span className="text-destructive">*</span></Label>
                     <Select
                       value={editingWorker.shift}
-                      onValueChange={(v: "Morning" | "Evening" | "Night") => {
+                      onValueChange={(v: string) => {
                         setEditingWorker({ ...editingWorker, shift: v });
                         if (errors.shift) setErrors({ ...errors, shift: "" });
                       }}
                     >
                       <SelectTrigger className={errors.shift ? "border-destructive" : ""}><SelectValue /></SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="Morning">Morning</SelectItem>
-                        <SelectItem value="Evening">Evening</SelectItem>
-                        <SelectItem value="Night">Night</SelectItem>
+                        {shiftOptions.map((opt) => {
+                          const timing = formatShiftTiming(opt.name);
+                          return (
+                            <SelectItem key={opt.id} value={opt.name}>
+                              {opt.name}{timing ? ` (${timing})` : ""}
+                            </SelectItem>
+                          );
+                        })}
+                        {editingWorker.shift &&
+                          !shiftOptions.some(
+                            (opt) => opt.name.toLowerCase() === editingWorker.shift.toLowerCase(),
+                          ) && (
+                            <SelectItem value={editingWorker.shift}>{editingWorker.shift}</SelectItem>
+                          )}
                       </SelectContent>
                     </Select>
                     {errors.shift && <p className="mt-1 text-xs text-destructive">{errors.shift}</p>}

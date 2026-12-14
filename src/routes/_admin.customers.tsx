@@ -3,7 +3,15 @@ import { Fuel, Search, UserPlus, Users, UserCheck, Pencil, Trash2, Plus } from "
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Column, DataTable } from "@/components/admin/DataTable";
-import { GroupPill, PageHeader, Panel, StatCard, StatusBadge } from "@/components/admin/primitives";
+import {
+  FuelBadge,
+  GroupPill,
+  PageHeader,
+  Panel,
+  PaymentTypeBadge,
+  StatCard,
+  StatusBadge,
+} from "@/components/admin/primitives";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -37,10 +45,13 @@ import {
   adminService,
   buildOverview,
   exportCsv,
+  extractFuelType,
+  extractPaymentType,
   formatCurrency,
   formatDate,
   formatDateTime,
   formatNumber,
+  normalizeGroupFuelType,
   relativeDays,
   type CustomerSummaryResponse,
   type Pagination,
@@ -162,6 +173,7 @@ function CustomersPage() {
   
   const groupName = (id: string) => groups.find((g) => g.id === id)?.name ?? "Unassigned";
   const groupPercent = (id: string) => groups.find((g) => g.id === id)?.discountPercent ?? 0;
+  const groupFuel = (id: string) => normalizeGroupFuelType(groups.find((g) => g.id === id)?.fuelType);
 
   const selected = (tableCustomers.find((c) => c.id === selectedId) || customers.find((c) => c.id === selectedId)) ?? null;
   const selectedTxns = selected && selected.transactionsList
@@ -190,7 +202,11 @@ function CustomersPage() {
             Unassigned
           </span>
         ) : (
-          <GroupPill name={groupName(c.groupId)} percent={groupPercent(c.groupId)} />
+          <GroupPill
+            name={groupName(c.groupId)}
+            percent={groupPercent(c.groupId)}
+            fuelType={groupFuel(c.groupId)}
+          />
         ),
     },
     {
@@ -468,7 +484,11 @@ function CustomersPage() {
                     {selected.groupId === DEFAULT_GROUP_ID ? (
                       <span className="text-sm font-semibold text-warning">Unassigned</span>
                     ) : (
-                      <GroupPill name={groupName(selected.groupId)} percent={groupPercent(selected.groupId)} />
+                      <GroupPill
+                        name={groupName(selected.groupId)}
+                        percent={groupPercent(selected.groupId)}
+                        fuelType={groupFuel(selected.groupId)}
+                      />
                     )}
                   </div>
                 </div>
@@ -489,25 +509,39 @@ function CustomersPage() {
                   Recent activity
                 </p>
                 <ul className="scrollbar-thin max-h-64 divide-y divide-border overflow-y-auto">
-                  {selectedTxns.map((t) => (
-                    <li
-                      key={t.id}
-                      className="flex items-center justify-between gap-3 px-4 py-2.5 text-sm"
-                    >
-                      <span>
-                        <span className="font-medium text-foreground">{(t as any).fuelType || (t as any).fuel}</span>
-                        <span className="block text-xs text-muted-foreground">
-                          {formatDateTime(t.createdAt)} &middot; {t.litres}L &middot; {(t as any).worker?.fullName || (t as any).workerName}
+                  {selectedTxns.map((t) => {
+                    const guardName =
+                      (t as any).worker?.fullName ||
+                      (t as any).worker?.name ||
+                      (t as any).workerName ||
+                      workers.find((w) => w.id === (t as any).workerId)?.name ||
+                      "";
+                    const fuelVal = extractFuelType(t);
+                    const paymentVal = extractPaymentType(t);
+                    const pctVal = (t as any).discountPercent;
+                    return (
+                      <li
+                        key={t.id}
+                        className="flex items-center justify-between gap-3 px-4 py-2.5 text-sm"
+                      >
+                        <span>
+                          <span className="font-medium text-foreground">{guardName || "—"}</span>
+                          <span className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+                            <span>{formatDateTime(t.createdAt)}</span>
+                            <FuelBadge fuel={fuelVal} />
+                            <PaymentTypeBadge paymentType={paymentVal} />
+                          </span>
                         </span>
-                      </span>
-                      <span className="text-right">
-                        <span className="font-medium">{formatCurrency((t as any).finalAmount || t.amount)}</span>
-                        <span className="block text-xs font-medium text-teal">
-                          −{formatCurrency(t.discountAmount)}
+                        <span className="text-right">
+                          <span className="font-medium">{formatCurrency((t as any).finalAmount || t.amount)}</span>
+                          <span className="block text-xs font-medium text-teal">
+                            −{formatCurrency(t.discountAmount)}
+                            {pctVal != null ? ` (${pctVal}%)` : ""}
+                          </span>
                         </span>
-                      </span>
-                    </li>
-                  ))}
+                      </li>
+                    );
+                  })}
                   {selectedTxns.length === 0 && (
                     <li className="px-4 py-8 text-center text-sm text-muted-foreground">
                       This customer hasn't fuelled yet.
@@ -518,7 +552,7 @@ function CustomersPage() {
 
               <div className="flex items-center justify-between gap-3">
                 <StatusBadge status={selected.status} />
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <Button
                     variant="outline"
                     className="text-destructive hover:bg-destructive/10 hover:text-destructive"
@@ -666,7 +700,7 @@ function CustomersPage() {
                       <SelectContent>
                         {groups.map((g) => (
                           <SelectItem key={g.id} value={g.id}>
-                            {g.name}
+                            {g.name} ({g.discountPercent}%{g.fuelType ? ` · ${g.fuelType === "All" ? "All Fuels" : g.fuelType}` : ""})
                           </SelectItem>
                         ))}
                       </SelectContent>
