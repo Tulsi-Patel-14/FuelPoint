@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AdminRouteImport } from './routes/_admin'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
+import { Route as AdminAdvertisementsRouteImport } from './routes/_admin.advertisements'
 import { Route as AdminCustomersRouteImport } from './routes/_admin.customers'
 import { Route as AdminDashboardRouteImport } from './routes/_admin.dashboard'
 import { Route as AdminGroupsRouteImport } from './routes/_admin.groups'
@@ -35,6 +36,11 @@ const ResetPasswordRoute = ResetPasswordRouteImport.update({
   id: '/reset-password',
   path: '/reset-password',
   getParentRoute: () => rootRouteImport,
+} as any)
+const AdminAdvertisementsRoute = AdminAdvertisementsRouteImport.update({
+  id: '/advertisements',
+  path: '/advertisements',
+  getParentRoute: () => AdminRoute,
 } as any)
 const AdminCustomersRoute = AdminCustomersRouteImport.update({
   id: '/customers',
@@ -85,6 +91,7 @@ const AdminWorkersRoute = AdminWorkersRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/advertisements': typeof AdminAdvertisementsRoute
   '/customers': typeof AdminCustomersRoute
   '/dashboard': typeof AdminDashboardRoute
   '/groups': typeof AdminGroupsRoute
@@ -98,6 +105,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/advertisements': typeof AdminAdvertisementsRoute
   '/customers': typeof AdminCustomersRoute
   '/dashboard': typeof AdminDashboardRoute
   '/groups': typeof AdminGroupsRoute
@@ -113,6 +121,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/_admin': typeof AdminRouteWithChildren
   '/reset-password': typeof ResetPasswordRoute
+  '/_admin/advertisements': typeof AdminAdvertisementsRoute
   '/_admin/customers': typeof AdminCustomersRoute
   '/_admin/dashboard': typeof AdminDashboardRoute
   '/_admin/groups': typeof AdminGroupsRoute
@@ -128,6 +137,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/reset-password'
+    | '/advertisements'
     | '/customers'
     | '/dashboard'
     | '/groups'
@@ -141,6 +151,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/reset-password'
+    | '/advertisements'
     | '/customers'
     | '/dashboard'
     | '/groups'
@@ -155,6 +166,7 @@ export interface FileRouteTypes {
     | '/'
     | '/_admin'
     | '/reset-password'
+    | '/_admin/advertisements'
     | '/_admin/customers'
     | '/_admin/dashboard'
     | '/_admin/groups'
@@ -194,6 +206,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/reset-password'
       preLoaderRoute: typeof ResetPasswordRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/_admin/advertisements': {
+      id: '/_admin/advertisements'
+      path: '/advertisements'
+      fullPath: '/advertisements'
+      preLoaderRoute: typeof AdminAdvertisementsRouteImport
+      parentRoute: typeof AdminRoute
     }
     '/_admin/customers': {
       id: '/_admin/customers'
@@ -262,6 +281,7 @@ declare module '@tanstack/react-router' {
 }
 
 interface AdminRouteChildren {
+  AdminAdvertisementsRoute: typeof AdminAdvertisementsRoute
   AdminCustomersRoute: typeof AdminCustomersRoute
   AdminDashboardRoute: typeof AdminDashboardRoute
   AdminGroupsRoute: typeof AdminGroupsRoute
@@ -274,6 +294,7 @@ interface AdminRouteChildren {
 }
 
 const AdminRouteChildren: AdminRouteChildren = {
+  AdminAdvertisementsRoute: AdminAdvertisementsRoute,
   AdminCustomersRoute: AdminCustomersRoute,
   AdminDashboardRoute: AdminDashboardRoute,
   AdminGroupsRoute: AdminGroupsRoute,
