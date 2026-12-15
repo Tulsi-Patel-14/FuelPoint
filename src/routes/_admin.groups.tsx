@@ -3,7 +3,7 @@ import { BadgePercent, Pencil, Plus, Power, Tags, Trash2, Users } from "lucide-r
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { DonutChart, HorizontalBarChart } from "@/components/admin/charts";
-import { PageHeader, Panel, StatCard } from "@/components/admin/primitives";
+import { FuelBadge, PageHeader, Panel, StatCard } from "@/components/admin/primitives";
 import { Button } from "@/components/ui/button";
 import {
   AlertDialog,
@@ -40,6 +40,9 @@ import {
   formatCurrency,
   formatDate,
   formatNumber,
+  GROUP_FUEL_TYPE_OPTIONS,
+  normalizeGroupFuelType,
+  type GroupFuelType,
   type GroupSummaryResponse,
 } from "@/services/adminService";
 import type { Group } from "@/services/types";
@@ -68,7 +71,19 @@ export const Route = createFileRoute("/_admin/groups")({
   component: GroupsPage,
 });
 
-const blank = { id: "", name: "", discountPercent: 1 as number | string, description: "", active: true };
+const blank = {
+  id: "",
+  name: "",
+  discountPercent: 1 as number | string,
+  fuelType: "All" as GroupFuelType,
+  description: "",
+  active: true,
+};
+
+interface GroupFormErrors {
+  name?: string | undefined;
+  discountPercent?: string | undefined;
+}
 
 function GroupsPage() {
   const searchParams = Route.useSearch();
@@ -83,12 +98,13 @@ function GroupsPage() {
   const [editing, setEditing] = useState<typeof blank | null>(null);
   const [assignTarget, setAssignTarget] = useState<Group | null>(null);
   const [assignCustomers, setAssignCustomers] = useState<string[]>([]);
-  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [errors, setErrors] = useState<GroupFormErrors>({});
   const [isSaving, setIsSaving] = useState(false);
   const [deletingGroup, setDeletingGroup] = useState<Group | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
   const [summaryData, setSummaryData] = useState<GroupSummaryResponse | null>(null);
   const [isLoadingSummary, setIsLoadingSummary] = useState(false);
+  const [fuelFilter, setFuelFilter] = useState<string>("all");
 
   const fetchSummary = useCallback(async () => {
     setIsLoadingSummary(true);
@@ -116,9 +132,17 @@ function GroupsPage() {
     [groups],
   );
 
+  const filteredGroups = useMemo(() => {
+    return groups.filter((g) => {
+      const gFuel = normalizeGroupFuelType(g.fuelType);
+      if (fuelFilter !== "all" && gFuel !== fuelFilter) return false;
+      return true;
+    });
+  }, [groups, fuelFilter]);
+
   const validateForm = () => {
     if (!editing) return false;
-    const newErrors: Record<string, string> = {};
+    const newErrors: GroupFormErrors = {};
 
     if (!editing.name.trim()) {
       newErrors.name = "Group name is required.";
@@ -148,6 +172,7 @@ function GroupsPage() {
         id: editing.id || undefined,
         name: editing.name.trim(),
         discountPercent: Number(editing.discountPercent),
+        fuelType: editing.fuelType,
         description: editing.description.trim(),
         active: editing.active,
       } as any);
@@ -169,7 +194,7 @@ function GroupsPage() {
     <>
       <PageHeader
         title="Groups"
-        subtitle="Define discount groups and control the percentage applied at scan time."
+        subtitle="Define discount groups, percentages and fuel rules applied at scan time."
         actions={
           <Button
             onClick={() => {
@@ -208,55 +233,97 @@ function GroupsPage() {
         />
       </div>
 
-      <div className="mt-8 grid gap-4 lg:grid-cols-2">
-        {groups.map((group) => {
-          return (
-            <div
-              key={group.id}
-              className="surface-card flex flex-col justify-between p-5 transition-all duration-200 hover:shadow-elevated"
+      <div className="mt-8 flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm text-muted-foreground">
+          Showing {filteredGroups.length} of {groups.length} group(s)
+        </p>
+        <div className="flex flex-wrap items-center gap-2">
+          <Select value={fuelFilter} onValueChange={setFuelFilter}>
+            <SelectTrigger className="w-40">
+              <SelectValue placeholder="All fuel rules" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All fuel rules</SelectItem>
+              {GROUP_FUEL_TYPE_OPTIONS.map((opt) => (
+                <SelectItem key={opt.value} value={opt.value}>
+                  {opt.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      </div>
+
+      {filteredGroups.length === 0 ? (
+        <Panel title="No matching groups" className="mt-4">
+          <div className="flex flex-col items-center justify-center py-8 text-center">
+            <p className="text-sm text-muted-foreground">
+              No discount groups match the selected fuel type filter.
+            </p>
+            <Button
+              variant="outline"
+              size="sm"
+              className="mt-3"
+              onClick={() => {
+                setFuelFilter("all");
+              }}
             >
-              <div className="flex flex-wrap items-start justify-between gap-4">
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h3 className="text-base font-semibold text-foreground">{group.name}</h3>
-                    <span className="rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-semibold text-primary">
-                      {group.discountPercent}% discount
-                    </span>
-                    {!group.active && (
-                      <span className="rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium text-muted-foreground">
-                        Inactive
+              Reset filter
+            </Button>
+          </div>
+        </Panel>
+      ) : (
+        <div className="mt-4 grid gap-4 lg:grid-cols-2">
+          {filteredGroups.map((group) => {
+            return (
+              <div
+                key={group.id}
+                className="surface-card flex flex-col justify-between p-5 transition-all duration-200 hover:shadow-elevated"
+              >
+                <div className="flex flex-wrap items-start justify-between gap-4">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h3 className="text-base font-semibold text-foreground">{group.name}</h3>
+                      <span className="rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-semibold text-primary">
+                        {group.discountPercent}% discount
                       </span>
-                    )}
+                      <FuelBadge fuel={group.fuelType} />
+                      {!group.active && (
+                        <span className="rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium text-muted-foreground">
+                          Inactive
+                        </span>
+                      )}
+                    </div>
+                    <p className="mt-1 max-w-xl text-sm text-muted-foreground">
+                      {group.description || "No description provided."}
+                    </p>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      Created {formatDate(group.createdAt)}
+                    </p>
                   </div>
-                  <p className="mt-1 max-w-xl text-sm text-muted-foreground">
-                    {group.description || "No description provided."}
-                  </p>
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    Created {formatDate(group.createdAt)}
-                  </p>
-                </div>
-                <div className="flex items-center gap-1.5">
-                  <Button variant="outline" size="sm" onClick={() => setAssignTarget(group)}>
-                    Assign customers
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="icon"
-                    aria-label="Edit group"
-                    title="Edit group"
-                    onClick={() => {
-                      setErrors({});
-                      setEditing({
-                        id: group.id,
-                        name: group.name,
-                        discountPercent: group.discountPercent,
-                        description: group.description || "",
-                        active: group.active,
-                      });
-                    }}
-                  >
-                    <Pencil className="size-4" />
-                  </Button>
+                  <div className="flex items-center gap-1.5">
+                    <Button variant="outline" size="sm" onClick={() => setAssignTarget(group)}>
+                      Assign customers
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="icon"
+                      aria-label="Edit group"
+                      title="Edit group"
+                      onClick={() => {
+                        setErrors({});
+                        setEditing({
+                          id: group.id,
+                          name: group.name,
+                          discountPercent: group.discountPercent,
+                          fuelType: normalizeGroupFuelType(group.fuelType) ?? "All",
+                          description: group.description || "",
+                          active: group.active,
+                        });
+                      }}
+                    >
+                      <Pencil className="size-4" />
+                    </Button>
                   {!group.isDefault && (
                     <>
                       <Button
@@ -306,7 +373,8 @@ function GroupsPage() {
             </div>
           );
         })}
-      </div>
+        </div>
+      )}
 
       {/* Create / edit */}
       <Dialog
@@ -324,7 +392,7 @@ function GroupsPage() {
               <DialogHeader>
                 <DialogTitle>{editing.id ? "Edit group" : "Create discount group"}</DialogTitle>
                 <DialogDescription>
-                  The discount percentage applies automatically to every scan for this group.
+                  Choose the fuel type applicability and discount percentage for this group.
                 </DialogDescription>
               </DialogHeader>
               <div className="space-y-4">
@@ -337,33 +405,60 @@ function GroupsPage() {
                     value={editing.name}
                     onChange={(e) => {
                       setEditing({ ...editing, name: e.target.value });
-                      if (errors.name) setErrors((prev) => ({ ...prev, name: "" }));
+                      if (errors.name) setErrors((prev) => ({ ...prev, name: undefined }));
                     }}
                     placeholder="e.g. Neighbours"
                     className={errors.name ? "border-destructive" : ""}
                   />
                   {errors.name && <p className="mt-1 text-xs text-destructive">{errors.name}</p>}
                 </div>
-                <div className="space-y-2">
-                  <Label htmlFor="g-pct">
-                    Discount percentage <span className="text-destructive">*</span>
-                  </Label>
-                  <Input
-                    id="g-pct"
-                    type="number"
-                    min={0}
-                    max={100}
-                    step={0.5}
-                    value={editing.discountPercent}
-                    onChange={(e) => {
-                      setEditing({ ...editing, discountPercent: e.target.value });
-                      if (errors.discountPercent) setErrors((prev) => ({ ...prev, discountPercent: "" }));
-                    }}
-                    className={errors.discountPercent ? "border-destructive" : ""}
-                  />
-                  {errors.discountPercent && (
-                    <p className="mt-1 text-xs text-destructive">{errors.discountPercent}</p>
-                  )}
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="g-pct">
+                      Discount percentage (%) <span className="text-destructive">*</span>
+                    </Label>
+                    <Input
+                      id="g-pct"
+                      type="number"
+                      min={0}
+                      max={100}
+                      step={0.5}
+                      placeholder="e.g. 2.5"
+                      value={editing.discountPercent}
+                      onChange={(e) => {
+                        setEditing({ ...editing, discountPercent: e.target.value });
+                        if (errors.discountPercent) {
+                          setErrors((prev) => ({ ...prev, discountPercent: undefined }));
+                        }
+                      }}
+                      className={errors.discountPercent ? "border-destructive" : ""}
+                    />
+                    {errors.discountPercent && (
+                      <p className="mt-1 text-xs text-destructive">{errors.discountPercent}</p>
+                    )}
+                  </div>
+                  <div className="space-y-2">
+                    <Label>
+                      Fuel type <span className="text-destructive">*</span>
+                    </Label>
+                    <Select
+                      value={editing.fuelType}
+                      onValueChange={(val: GroupFuelType) =>
+                        setEditing({ ...editing, fuelType: val })
+                      }
+                    >
+                      <SelectTrigger>
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {GROUP_FUEL_TYPE_OPTIONS.map((opt) => (
+                          <SelectItem key={opt.value} value={opt.value}>
+                            {opt.label}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="g-desc">Description</Label>
