@@ -1,4 +1,5 @@
 import type {
+  AdminProfile,
   Customer,
   FuelType,
   Group,
@@ -332,6 +333,51 @@ export interface StationSettings {
   radiusMeters: number;
 }
 
+export type AdminNotificationActionType =
+  | "NONE"
+  | "VIEW_DETAILS"
+  | "VIEW_TRANSACTION"
+  | "VIEW_INVOICE";
+
+export interface SendNotificationPayload {
+  title: string;
+  message: string;
+  audience: "CUSTOMER" | "WORKER" | "ALL";
+  actionType?: Exclude<AdminNotificationActionType, "NONE">;
+  transactionId?: string;
+  scheduledAt?: string;
+}
+
+export interface SentNotificationResult {
+  id: string;
+  title: string;
+  message: string;
+  audience: "CUSTOMER" | "WORKER" | "ALL" | "USER" | "ADMIN";
+  deliveryStatus: "PENDING" | "SCHEDULED" | "PROCESSING" | "SENT" | "PARTIAL" | "FAILED";
+  scheduledAt?: string | null;
+  sentAt?: string | null;
+  totalTargets?: number | null;
+  successCount?: number | null;
+  failureCount?: number | null;
+  failureReason?: string | null;
+  createdAt: string;
+}
+
+export interface Advertisement {
+  id: string;
+  title: string;
+  description?: string | null;
+  mediaType: "IMAGE" | "VIDEO";
+  mediaUrl?: string | null;
+  audience: "ALL" | "CUSTOMER" | "WORKER" | "ADMIN";
+  displayOrder: number;
+  active: boolean;
+  startsAt?: string | null;
+  endsAt?: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface DashboardData {
   days: number;
   overview: {
@@ -402,12 +448,12 @@ export const extractErrorMessage = async (response: Response, defaultMessage: st
 
 const fetchApiRaw = async (endpoint: string, options: RequestInit = {}) => {
   const currentToken = typeof window !== 'undefined' ? (localStorage.getItem('adminToken') || '') : '';
-  
+
   const headers = new Headers(options.headers);
   if (currentToken) {
     headers.set('Authorization', `Bearer ${currentToken}`);
   }
-  if (!headers.has('Content-Type')) {
+  if (!headers.has('Content-Type') && !(typeof FormData !== 'undefined' && options.body instanceof FormData)) {
     headers.set('Content-Type', 'application/json');
   }
 
@@ -772,6 +818,26 @@ export const adminService = {
     const list = Array.isArray(raw?.data) ? raw.data : [];
     return list.map(mapTransaction);
   },
+  listAdvertisements: async (): Promise<Advertisement[]> => {
+    const data = await fetchApi('/advertisements');
+    return Array.isArray(data) ? data : [];
+  },
+
+  saveAdvertisement: async (form: FormData, id?: string): Promise<Advertisement> => {
+    return fetchApi(id ? `/advertisements/${id}` : '/advertisements', {
+      method: id ? 'PUT' : 'POST',
+      body: form,
+    });
+  },
+
+  toggleAdvertisement: async (id: string): Promise<Advertisement> => {
+    return fetchApi(`/advertisements/${id}/toggle`, { method: 'PATCH' });
+  },
+
+  deleteAdvertisement: async (id: string): Promise<void> => {
+    await fetchApiRaw(`/advertisements/${id}`, { method: 'DELETE' });
+  },
+
   getDashboard: async (days: number = 30): Promise<DashboardData> => {
     const raw = await fetchApi(`/dashboard?days=${days}`);
     return {
@@ -786,6 +852,12 @@ export const adminService = {
   markAllNotificationsRead: async (): Promise<void> => {
     return fetchApi('/notifications/mark-all-read', { method: 'POST' });
   },
+  sendNotification: async (payload: SendNotificationPayload): Promise<SentNotificationResult> => {
+    return fetchApi('/notifications/send', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
   getStationSettings: async (): Promise<StationSettings | null> => {
     return fetchApi('/stations');
   },
@@ -796,6 +868,18 @@ export const adminService = {
     });
   },
   getProfile: async () => fetchApi('/profile'),
+  updateProfile: async (data: { name?: string; email?: string; phone?: string; location?: string }): Promise<AdminProfile> => {
+    return fetchApi('/profile', {
+      method: 'PUT',
+      body: JSON.stringify(data),
+    });
+  },
+  changePassword: async (data: { currentPassword: string; newPassword: string; confirmPassword: string }): Promise<{ success: boolean; message: string }> => {
+    return fetchApiRaw('/profile/password', {
+      method: 'PUT',
+      body: JSON.stringify(data),
+    });
+  },
   getToday: () => new Date(),
   getReportSummary: async (params?: { startDate?: string; endDate?: string; fuelType?: string | undefined; paymentType?: string | undefined }): Promise<ReportSummaryResponse> => {
     const query = new URLSearchParams();
@@ -964,20 +1048,20 @@ export const formatNumber = (value: number | null | undefined) => (value || 0).t
 export const formatDate = (value: string | null) =>
   value
     ? new Date(value).toLocaleDateString("en-IN", {
-        day: "2-digit",
-        month: "short",
-        year: "numeric",
-      })
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+    })
     : "—";
 
 export const formatDateTime = (value: string | null) =>
   value
     ? new Date(value).toLocaleString("en-IN", {
-        day: "2-digit",
-        month: "short",
-        hour: "2-digit",
-        minute: "2-digit",
-      })
+      day: "2-digit",
+      month: "short",
+      hour: "2-digit",
+      minute: "2-digit",
+    })
     : "—";
 
 const TODAY = new Date();

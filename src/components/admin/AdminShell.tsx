@@ -19,6 +19,7 @@ import {
   Users,
   Wrench,
   FileBarChart,
+  Megaphone,
   Settings,
   X,
 } from "lucide-react";
@@ -43,6 +44,8 @@ const nav = [
   { to: "/customers", label: "Customers", icon: Users },
   { to: "/groups", label: "Groups", icon: Tags },
   { to: "/reports", label: "Reports", icon: FileBarChart },
+  { to: "/advertisements", label: "Advertisements", icon: Megaphone },
+  { to: "/notifications", label: "Notifications", icon: Bell },
 ] as const;
 
 const notificationIcons = {
