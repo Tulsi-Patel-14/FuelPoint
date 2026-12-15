@@ -100,6 +100,7 @@ function GroupsPage() {
   const [assignCustomers, setAssignCustomers] = useState<string[]>([]);
   const [errors, setErrors] = useState<GroupFormErrors>({});
   const [isSaving, setIsSaving] = useState(false);
+  const [isAssigning, setIsAssigning] = useState(false);
   const [deletingGroup, setDeletingGroup] = useState<Group | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
   const [summaryData, setSummaryData] = useState<GroupSummaryResponse | null>(null);
@@ -530,28 +531,41 @@ function GroupsPage() {
                   })}
               </div>
               <DialogFooter>
-                <Button variant="outline" onClick={() => {
-                  setAssignTarget(null);
-                  setAssignCustomers([]);
-                }}>
+                <Button
+                  variant="outline"
+                  disabled={isAssigning}
+                  onClick={() => {
+                    setAssignTarget(null);
+                    setAssignCustomers([]);
+                  }}
+                >
                   Cancel
                 </Button>
                 <Button
-                  disabled={assignCustomers.length === 0}
+                  disabled={assignCustomers.length === 0 || isAssigning}
                   onClick={async () => {
+                    if (!assignTarget || assignCustomers.length === 0) return;
+                    setIsAssigning(true);
                     try {
                       await Promise.all(
-                        assignCustomers.map(id => assignCustomerGroup(id, assignTarget.id))
+                        assignCustomers.map((id) => assignCustomerGroup(id, assignTarget.id))
                       );
-                      toast.success(`${assignCustomers.length} customer(s) assigned`, { description: assignTarget.name });
+                      await fetchSummary();
+                      toast.success(`${assignCustomers.length} customer(s) assigned`, {
+                        description: assignTarget.name,
+                      });
                       setAssignCustomers([]);
                       setAssignTarget(null);
                     } catch (err: any) {
-                      toast.error("Failed to assign customers", { description: err.message });
+                      toast.error("Failed to assign customers", {
+                        description: err.message || "An error occurred while assigning customers",
+                      });
+                    } finally {
+                      setIsAssigning(false);
                     }
                   }}
                 >
-                  Assign {assignCustomers.length > 0 ? `(${assignCustomers.length})` : ''}
+                  {isAssigning ? "Assigning..." : `Assign ${assignCustomers.length > 0 ? `(${assignCustomers.length})` : ""}`}
                 </Button>
               </DialogFooter>
             </>

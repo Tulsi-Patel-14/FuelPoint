@@ -58,7 +58,7 @@ const AUTH_KEY = "fuelpoint-admin-authed";
 export function AdminProvider({ children }: { children: ReactNode }) {
   const [authReady, setAuthReady] = useState(false);
   const [authed, setAuthed] = useState(false);
-  
+
   const [profile, setProfile] = useState<AdminProfile>({
     name: "",
     email: "",
@@ -125,7 +125,7 @@ export function AdminProvider({ children }: { children: ReactNode }) {
           adminService.getTransactions().catch(catchError),
           adminService.getShifts().catch(() => [])
         ]);
-        
+
         setProfile(results[0] || {} as any);
         setCustomers(results[1] || []);
         setGroups(results[2] || []);
@@ -154,7 +154,7 @@ export function AdminProvider({ children }: { children: ReactNode }) {
   const login = useCallback(async (email: string, password?: string, remember: boolean = true) => {
     // Call real API
     const data = await adminService.login(email, password);
-    
+
     // Store real JWT in localStorage (where fetchApi expects it)
     setToken(data.token);
 
@@ -283,7 +283,7 @@ export function AdminProvider({ children }: { children: ReactNode }) {
       } else {
         savedWorker = await adminService.updateWorker(worker.id, worker);
       }
-      
+
       setWorkers((prev) => {
         const exists = prev.some((w) => w.id === savedWorker.id);
         if (exists) return prev.map((w) => (w.id === savedWorker.id ? savedWorker : w));
@@ -355,8 +355,6 @@ export function AdminProvider({ children }: { children: ReactNode }) {
     shifts,
     transactions,
     notifications,
-    // @ts-ignore
-    _debug: console.log("NOTIFICATIONS VALUE:", notifications),
     unreadCount: Array.isArray(notifications) ? notifications.filter((n) => !n?.read).length : 0,
     assignCustomerGroup,
     saveGroup,
@@ -368,6 +366,7 @@ export function AdminProvider({ children }: { children: ReactNode }) {
         setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, read: true } : n)));
       } catch (err) {
         console.error("Failed to mark notification read", err);
+        throw err;
       }
     },
     markAllRead: async () => {
@@ -376,6 +375,7 @@ export function AdminProvider({ children }: { children: ReactNode }) {
         setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
       } catch (err) {
         console.error("Failed to mark all notifications read", err);
+        throw err;
       }
     },
     saveCustomer,

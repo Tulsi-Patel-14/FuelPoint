@@ -276,16 +276,25 @@ function WorkersPage() {
     {
       key: "name",
       header: "Worker",
+      className: "max-w-[280px]",
       sortValue: (w) => w.name,
       render: (w) => (
-        <div className="flex items-center gap-3">
-          <span className="gradient-brand flex size-9 items-center justify-center rounded-full text-xs font-semibold text-primary-foreground">
+        <div
+          className="flex items-center gap-3 min-w-0 max-w-[240px] sm:max-w-[280px]"
+          title={w.name}
+        >
+          <span className="gradient-brand flex size-9 shrink-0 items-center justify-center rounded-full text-xs font-semibold text-primary-foreground select-none">
             {w.name
               .split(" ")
+              .filter(Boolean)
               .map((n) => n[0])
-              .join("")}
+              .join("")
+              .slice(0, 2)
+              .toUpperCase() || "W"}
           </span>
-          <p className="font-medium text-foreground">{w.name}</p>
+          <span className="truncate font-medium text-foreground">
+            {w.name}
+          </span>
         </div>
       ),
     },
