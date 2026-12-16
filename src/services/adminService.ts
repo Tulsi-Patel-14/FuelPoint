@@ -334,17 +334,17 @@ export interface StationSettings {
 }
 
 export type AdminNotificationActionType =
-  | "NONE"
   | "VIEW_DETAILS"
-  | "VIEW_TRANSACTION"
-  | "VIEW_INVOICE";
+  | "ACKNOWLEDGE"
+  | "OPEN_LINK";
 
 export interface SendNotificationPayload {
   title: string;
   message: string;
   audience: "CUSTOMER" | "WORKER" | "ALL";
-  actionType?: Exclude<AdminNotificationActionType, "NONE">;
-  transactionId?: string;
+  actionType?: AdminNotificationActionType;
+  actions?: Array<{ id: AdminNotificationActionType; label: string; actionType: AdminNotificationActionType }>;
+  linkUrl?: string;
   scheduledAt?: string;
 }
 
@@ -363,13 +363,29 @@ export interface SentNotificationResult {
   createdAt: string;
 }
 
+export type AdDisplayFormat =
+  | "CIRCLE"
+  | "SQUARE"
+  | "RECTANGLE"
+  | "FULL_PAGE"
+  | "BOTTOM_LARGE_SQUARE";
+
+export type AdScheduleType = "ALWAYS" | "DAILY" | "WEEKLY" | "MONTHLY";
+
 export interface Advertisement {
   id: string;
   title: string;
   description?: string | null;
   mediaType: "IMAGE" | "VIDEO";
   mediaUrl?: string | null;
+  linkUrl?: string | null;
   audience: "ALL" | "CUSTOMER" | "WORKER" | "ADMIN";
+  displayFormat: AdDisplayFormat;
+  scheduleType: AdScheduleType;
+  scheduleDays?: number[];
+  maxViewsPerDay?: number | null;
+  maxViewsPerWeek?: number | null;
+  maxViewsPerMonth?: number | null;
   displayOrder: number;
   active: boolean;
   startsAt?: string | null;
