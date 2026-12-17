@@ -1,10 +1,15 @@
 export const DEFAULT_GROUP_ID = "grp-default";
 export type GroupId = string;
 
+export type FuelType = "Petrol" | "Diesel" | "CNG";
+export type GroupFuelType = "All" | FuelType;
+export type PaymentType = "Cash" | "UPI" | "Card" | "Online";
+
 export interface Group {
   id: GroupId;
   name: string;
   discountPercent: number;
+  fuelType?: GroupFuelType | undefined;
   description: string;
   active: boolean;
   createdAt: string;
@@ -32,13 +37,21 @@ export interface Customer {
   transactionsList?: any[];
 }
 
+export interface ShiftConfig {
+  id: string;
+  key?: string | undefined;
+  name: string;
+  startTime: string;
+  endTime: string;
+}
+
 export interface Worker {
   id: string;
   name: string;
   email: string;
   phone: string;
   password?: string;
-  shift: "Morning" | "Evening" | "Night";
+  shift: string;
   status: "active" | "offline" | "suspended";
   joinedAt: string;
   scans: number;
@@ -46,6 +59,7 @@ export interface Worker {
   transactions: number;
   discountProcessed: number;
   lastActivity: string;
+  transactionsList?: Transaction[] | undefined;
 }
 
 export interface Transaction {
@@ -56,21 +70,29 @@ export interface Transaction {
   workerName: string;
   groupId: GroupId;
   amount: number;
+  finalAmount?: number | undefined;
   discountPercent: number;
   discountAmount: number;
   litres: number;
-  fuel: "Petrol" | "Diesel" | "CNG";
+  fuel?: FuelType | string | undefined;
+  paymentType?: PaymentType | string | undefined;
+  workerShift?: string | undefined;
   createdAt: string;
 }
 
 export interface Notification {
   id: string;
-  type: "registration" | "group" | "worker" | "system";
+  type: "registration" | "group" | "worker" | "system" | "announcement" | "advertisement" | string;
   title: string;
   message: string;
   createdAt: string;
   read: boolean;
   customerId?: string;
+  audience?: "USER" | "CUSTOMER" | "WORKER" | "ALL" | "ADMIN";
+  deliveryStatus?: "PENDING" | "SCHEDULED" | "PROCESSING" | "SENT" | "PARTIAL" | "FAILED";
+  totalTargets?: number | null;
+  successCount?: number | null;
+  failureCount?: number | null;
 }
 
 export interface AdminProfile {
