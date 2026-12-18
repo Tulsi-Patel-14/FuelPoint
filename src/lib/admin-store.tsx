@@ -37,6 +37,7 @@ interface AdminState {
   toggleGroupActive: (groupId: string) => Promise<void>;
   markRead: (id: string) => Promise<void>;
   markAllRead: () => Promise<void>;
+  refreshNotifications: () => Promise<void>;
   saveCustomer: (customer: Customer) => Promise<void>;
   deleteCustomer: (customerId: string) => Promise<void>;
   saveWorker: (worker: Worker) => Promise<void>;
@@ -342,6 +343,15 @@ export function AdminProvider({ children }: { children: ReactNode }) {
     }
   }, [logout]);
 
+  const refreshNotifications = useCallback(async () => {
+    try {
+      const fresh = await adminService.getNotifications();
+      setNotifications(Array.isArray(fresh) ? fresh : []);
+    } catch (err: any) {
+      if (err.message?.includes("401")) logout();
+    }
+  }, [logout]);
+
   const value: AdminState = {
     authReady,
     authed,
@@ -355,7 +365,15 @@ export function AdminProvider({ children }: { children: ReactNode }) {
     shifts,
     transactions,
     notifications,
-    unreadCount: Array.isArray(notifications) ? notifications.filter((n) => !n?.read).length : 0,
+    unreadCount: Array.isArray(notifications)
+      ? notifications.filter(
+          (n) =>
+            !n?.read &&
+            n?.type !== "announcement" &&
+            n?.type !== "advertisement" &&
+            (!n?.audience || n.audience === "ADMIN"),
+        ).length
+      : 0,
     assignCustomerGroup,
     saveGroup,
     deleteGroup,
@@ -378,6 +396,7 @@ export function AdminProvider({ children }: { children: ReactNode }) {
         throw err;
       }
     },
+    refreshNotifications,
     saveCustomer,
     deleteCustomer,
     saveWorker,

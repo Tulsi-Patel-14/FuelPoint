@@ -82,12 +82,17 @@ export interface Transaction {
 
 export interface Notification {
   id: string;
-  type: "registration" | "group" | "worker" | "system";
+  type: "registration" | "group" | "worker" | "system" | "announcement" | "advertisement" | string;
   title: string;
   message: string;
   createdAt: string;
   read: boolean;
   customerId?: string;
+  audience?: "USER" | "CUSTOMER" | "WORKER" | "ALL" | "ADMIN";
+  deliveryStatus?: "PENDING" | "SCHEDULED" | "PROCESSING" | "SENT" | "PARTIAL" | "FAILED";
+  totalTargets?: number | null;
+  successCount?: number | null;
+  failureCount?: number | null;
 }
 
 export interface AdminProfile {
