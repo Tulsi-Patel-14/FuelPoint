@@ -19,12 +19,12 @@ import {
 export const Route = createFileRoute("/_admin/settings")({
   head: () => ({
     meta: [
-      { title: "Settings — FuelPoint Admin" },
+      { title: "Settings — Vardan FuelOps Admin" },
       {
         name: "description",
         content: "Manage your station geofence and shift configuration.",
       },
-      { property: "og:title", content: "Settings — FuelPoint Admin" },
+      { property: "og:title", content: "Settings — Vardan FuelOps Admin" },
       {
         property: "og:description",
         content: "Manage your station geofence and shift configuration.",

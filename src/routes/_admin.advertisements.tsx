@@ -62,7 +62,7 @@ import {
 export const Route = createFileRoute("/_admin/advertisements")({
   head: () => ({
     meta: [
-      { title: "Advertisements — FuelPoint Admin" },
+      { title: "Advertisements — Vardan FuelOps Admin" },
       {
         name: "description",
         content: "Manage offers and promotions shown in the customer and worker mobile apps.",

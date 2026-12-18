@@ -6,7 +6,6 @@ import {
   ChevronRight,
   ChevronsLeft,
   ChevronsRight,
-  Fuel,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -43,9 +42,9 @@ const nav = [
   { to: "/workers", label: "Workers", icon: Wrench },
   { to: "/customers", label: "Customers", icon: Users },
   { to: "/groups", label: "Groups", icon: Tags },
-  { to: "/reports", label: "Reports", icon: FileBarChart },
   { to: "/advertisements", label: "Advertisements", icon: Megaphone },
   { to: "/notifications", label: "Notifications", icon: Bell },
+  { to: "/reports", label: "Reports", icon: FileBarChart },
 ] as const;
 
 const notificationIcons = {
@@ -134,12 +133,14 @@ export function AdminShell({ children }: { children: ReactNode }) {
       >
         <div className={cn("flex items-center justify-between py-6", isCollapsed ? "flex-col gap-4 px-0" : "px-6")}>
           <div className={cn("flex items-center gap-3", isCollapsed && "justify-center")}>
-            <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-sidebar-primary/15 text-sidebar-primary ring-1 ring-white/15">
-              <Fuel className="size-5" />
-            </span>
+            <img
+              src="/logo.png"
+              alt="Vardan FuelOps"
+              className="size-10 shrink-0 rounded-xl object-cover ring-1 ring-white/15"
+            />
             {!isCollapsed && (
               <div className="leading-tight overflow-hidden">
-                <p className="text-sm font-semibold text-white truncate">FuelPoint</p>
+                <p className="text-sm font-semibold text-white truncate">Vardan FuelOps</p>
                 <p className="text-xs text-muted-foreground truncate">Admin Console</p>
               </div>
             )}
@@ -288,13 +289,13 @@ export function AdminShell({ children }: { children: ReactNode }) {
               </div>
               <ul className="max-h-[300px] overflow-y-auto divide-y divide-border scrollbar-thin">
                 {notifications.slice(0, 6).map((n) => {
-                  const Icon = notificationIcons[n.type];
+                  const Icon = notificationIcons[n.type as keyof typeof notificationIcons] ?? Bell;
                   return (
                     <li
                       key={n.id}
                       onClick={() => {
                         setNotifOpen(false);
-                        navigate({ to: "/notifications" });
+                        navigate({ to: "/notifications", search: { highlight: n.id } });
                       }}
                       className={cn(
                         "flex items-start gap-3 p-3 transition-colors hover:bg-muted/50 cursor-pointer",

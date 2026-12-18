@@ -209,12 +209,12 @@ export const setToken = (newToken: string) => {
 };
 
 export interface CustomerQueryParams {
-  page?: number;
-  limit?: number;
-  search?: string;
-  groupId?: string;
-  status?: string;
-  all?: boolean;
+  page?: number | undefined;
+  limit?: number | undefined;
+  search?: string | undefined;
+  groupId?: string | undefined;
+  status?: string | undefined;
+  all?: boolean | undefined;
 }
 
 export interface WorkerQueryParams {
@@ -310,6 +310,7 @@ export interface ReportDataParams {
   limit?: number;
   fuelType?: string | undefined;
   paymentType?: string | undefined;
+  shift?: string | undefined;
 }
 
 export interface ReportDataResponse<T = any> {
@@ -324,6 +325,7 @@ export interface ExportReportParams {
   format: 'csv' | 'excel';
   fuelType?: string | undefined;
   paymentType?: string | undefined;
+  shift?: string | undefined;
 }
 
 export interface StationSettings {
@@ -897,7 +899,7 @@ export const adminService = {
     });
   },
   getToday: () => new Date(),
-  getReportSummary: async (params?: { startDate?: string; endDate?: string; fuelType?: string | undefined; paymentType?: string | undefined }): Promise<ReportSummaryResponse> => {
+  getReportSummary: async (params?: { startDate?: string; endDate?: string; fuelType?: string | undefined; paymentType?: string | undefined; shift?: string | undefined }): Promise<ReportSummaryResponse> => {
     const query = new URLSearchParams();
     if (params?.startDate) query.set('startDate', params.startDate);
     if (params?.endDate) query.set('endDate', params.endDate);
@@ -906,6 +908,7 @@ export const adminService = {
       query.set('paymentType', params.paymentType);
       query.set('paymentMode', params.paymentType);
     }
+    if (params?.shift && params.shift !== 'all') query.set('shift', params.shift);
     const qStr = query.toString() ? `?${query.toString()}` : '';
     return fetchApi(`/reports/summary${qStr}`);
   },
@@ -921,6 +924,7 @@ export const adminService = {
       query.set('paymentType', params.paymentType);
       query.set('paymentMode', params.paymentType);
     }
+    if (params.shift && params.shift !== 'all') query.set('shift', params.shift);
     const qStr = `?${query.toString()}`;
     const raw = await fetchApiRaw(`/reports/data${qStr}`);
     return {
@@ -943,6 +947,7 @@ export const adminService = {
       query.set('paymentType', params.paymentType);
       query.set('paymentMode', params.paymentType);
     }
+    if (params.shift && params.shift !== 'all') query.set('shift', params.shift);
     query.set('format', params.format);
 
     const currentToken = typeof window !== 'undefined' ? (localStorage.getItem('adminToken') || '') : '';

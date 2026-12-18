@@ -50,18 +50,18 @@ import type { Group } from "@/services/types";
 export const Route = createFileRoute("/_admin/groups")({
   validateSearch: (search: Record<string, unknown>) => {
     return {
-      highlight: (search.highlight as string) || undefined,
+      highlight: (search["highlight"] as string) || undefined,
     };
   },
   head: () => ({
     meta: [
-      { title: "Groups & Discounts — FuelPoint Admin" },
+      { title: "Groups & Discounts — Vardan FuelOps Admin" },
       {
         name: "description",
         content:
           "Create discount groups, set percentages and assign customers to Family, Friends, Employees and more.",
       },
-      { property: "og:title", content: "Groups & Discounts — FuelPoint Admin" },
+      { property: "og:title", content: "Groups & Discounts — Vardan FuelOps Admin" },
       {
         property: "og:description",
         content: "Manage dynamic discount groups and customer assignments.",

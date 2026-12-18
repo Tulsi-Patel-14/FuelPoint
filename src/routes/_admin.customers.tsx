@@ -58,22 +58,30 @@ import {
 } from "@/services/adminService";
 import type { Customer } from "@/services/types";
 
+interface CustomerFormErrors {
+  name?: string | undefined;
+  phone?: string | undefined;
+  email?: string | undefined;
+  groupId?: string | undefined;
+  status?: string | undefined;
+}
+
 export const Route = createFileRoute("/_admin/customers")({
   validateSearch: (search: Record<string, unknown>) => {
     return {
-      q: (search.q as string) || undefined,
-      highlight: (search.highlight as string) || undefined,
+      q: (search["q"] as string) || undefined,
+      highlight: (search["highlight"] as string) || undefined,
     };
   },
   head: () => ({
     meta: [
-      { title: "Customers — FuelPoint Admin" },
+      { title: "Customers — Vardan FuelOps Admin" },
       {
         name: "description",
         content:
           "Manage registered customers, assign discount groups and review fuelling activity.",
       },
-      { property: "og:title", content: "Customers — FuelPoint Admin" },
+      { property: "og:title", content: "Customers — Vardan FuelOps Admin" },
       {
         property: "og:description",
         content: "Customer registrations, group assignment and discount received.",
@@ -103,8 +111,7 @@ function CustomersPage() {
   const [selectedId, setSelectedId] = useState<string | null>(searchParams.highlight || null);
   
   const [editingCustomer, setEditingCustomer] = useState<Customer | null>(null);
-  const [confirmPassword, setConfirmPassword] = useState("");
-  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [errors, setErrors] = useState<CustomerFormErrors>({});
   
   const [isSaving, setIsSaving] = useState(false);
   const [deletingCustomer, setDeletingCustomer] = useState<Customer | null>(null);
@@ -249,8 +256,7 @@ function CustomersPage() {
             className="size-8"
             onClick={() => {
               setErrors({});
-              setConfirmPassword("");
-              setEditingCustomer({ ...c, password: "" });
+              setEditingCustomer({ ...c });
             }}
           >
             <Pencil className="size-4" />
@@ -270,7 +276,7 @@ function CustomersPage() {
 
   const validateForm = () => {
     if (!editingCustomer) return false;
-    const newErrors: Record<string, string> = {};
+    const newErrors: CustomerFormErrors = {};
     
     if (!editingCustomer.name.trim()) newErrors.name = "Full name is required.";
     
@@ -286,13 +292,6 @@ function CustomersPage() {
       const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
       if (!emailRegex.test(editingCustomer.email.trim())) {
         newErrors.email = "Enter a valid email address.";
-      }
-    }
-
-    if (editingCustomer.password) {
-      if (editingCustomer.password !== confirmPassword) {
-        newErrors.confirmPassword = "Passwords do not match.";
-        newErrors.password = "Passwords do not match.";
       }
     }
 
@@ -343,7 +342,6 @@ function CustomersPage() {
             <Button
               onClick={() => {
                 setErrors({});
-                setConfirmPassword("");
                 const standardGroup = groups.find(g => g.name.toLowerCase().includes('standard') || g.isDefault)?.id || DEFAULT_GROUP_ID;
                 setEditingCustomer({
                   id: "",
@@ -358,7 +356,6 @@ function CustomersPage() {
                   transactions: 0,
                   totalSpend: 0,
                   discountReceived: 0,
-                  password: "",
                 });
               }}
             >
@@ -567,8 +564,7 @@ function CustomersPage() {
                     variant="outline"
                     onClick={() => {
                       setErrors({});
-                      setConfirmPassword("");
-                      setEditingCustomer({ ...selected, password: "" });
+                      setEditingCustomer({ ...selected });
                       setSelectedId(null);
                     }}
                   >
@@ -652,42 +648,6 @@ function CustomersPage() {
                 </div>
                 <div className="grid grid-cols-2 gap-4">
                   <div className="space-y-2">
-                    <Label htmlFor="c-password">
-                      {editingCustomer.id ? "New Password" : "Password"}
-                    </Label>
-                    <Input
-                      id="c-password"
-                      type="password"
-                      placeholder={editingCustomer.id ? "Leave blank to keep unchanged" : "Create password"}
-                      value={editingCustomer.password || ""}
-                      onChange={(e) => {
-                        setEditingCustomer({ ...editingCustomer, password: e.target.value });
-                        if (errors.password) setErrors({ ...errors, password: "" });
-                      }}
-                      className={errors.password ? "border-destructive" : ""}
-                    />
-                    {errors.password && <p className="mt-1 text-xs text-destructive">{errors.password}</p>}
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="c-confirm-password">
-                      Confirm Password 
-                    </Label>
-                    <Input
-                      id="c-confirm-password"
-                      type="password"
-                      placeholder="Re-enter password"
-                      value={confirmPassword}
-                      onChange={(e) => {
-                        setConfirmPassword(e.target.value);
-                        if (errors.confirmPassword) setErrors({ ...errors, confirmPassword: "" });
-                      }}
-                      className={errors.confirmPassword ? "border-destructive" : ""}
-                    />
-                    {errors.confirmPassword && <p className="mt-1 text-xs text-destructive">{errors.confirmPassword}</p>}
-                  </div>
-                </div>
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="space-y-2">
                     <Label>Group Assignment <span className="text-destructive">*</span></Label>
                     <Select
                       value={editingCustomer.groupId}
@@ -711,7 +671,7 @@ function CustomersPage() {
                     <Label>Status <span className="text-destructive">*</span></Label>
                     <Select
                       value={editingCustomer.status}
-                      onValueChange={(v: "active" | "inactive" | "pending" | "offline" | "suspended") => {
+                      onValueChange={(v: Customer["status"]) => {
                         setEditingCustomer({ ...editingCustomer, status: v });
                         if (errors.status) setErrors({ ...errors, status: "" });
                       }}
@@ -729,7 +689,6 @@ function CustomersPage() {
               <div className="mt-6 flex justify-end gap-3">
                 <Button variant="outline" onClick={() => {
                   setEditingCustomer(null);
-                  setConfirmPassword("");
                   setErrors({});
                 }}>
                   Cancel
@@ -744,14 +703,12 @@ function CustomersPage() {
                     try {
                       if (!customerToSave.id) {
                         delete (customerToSave as any).id;
-                      } else if (!customerToSave.password) {
-                        delete (customerToSave as any).password;
                       }
+                      delete (customerToSave as any).password;
                       
                       await saveCustomer(customerToSave);
                       toast.success(editingCustomer.id ? "Customer updated successfully" : "Customer created successfully");
                       setEditingCustomer(null);
-                      setConfirmPassword("");
                       setErrors({});
                       if (getCustomers) await getCustomers({ all: true });
                       await Promise.all([fetchTableCustomers(), fetchSummary()]);

@@ -1,13 +1,13 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Users, Wrench, ChevronRight } from "lucide-react";
 import { useState, useEffect } from "react";
-import { PageHeader, Panel, StatusBadge } from "@/components/admin/primitives";
+import { PageHeader, StatusBadge } from "@/components/admin/primitives";
 import { adminService, formatDate } from "@/services/adminService";
 
 export const Route = createFileRoute("/_admin/search")({
   validateSearch: (search: Record<string, unknown>) => {
     return {
-      q: (search.q as string) || "",
+      q: (search["q"] as string) || "",
     };
   },
   component: SearchResultsPage,
@@ -35,10 +35,10 @@ function SearchResultsPage() {
   if (!rawQ) {
     return (
       <div className="space-y-6">
-        <PageHeader title="Search" description="Enter a query to search across customers and workers." />
-        <Panel className="p-12 text-center text-muted-foreground">
+        <PageHeader title="Search" subtitle="Enter a query to search across customers and workers." />
+        <section className="surface-card p-12 text-center text-muted-foreground">
           Type in the top bar to begin searching.
-        </Panel>
+        </section>
       </div>
     );
   }
@@ -53,23 +53,23 @@ function SearchResultsPage() {
     <div className="space-y-6">
       <PageHeader
         title="Search Results"
-        description={`Showing results for "${q}"`}
+        subtitle={`Showing results for "${q}"`}
       />
 
       {loading && (
-        <Panel className="p-12 text-center text-muted-foreground">
+        <section className="surface-card p-12 text-center text-muted-foreground">
           Searching...
-        </Panel>
+        </section>
       )}
 
       {!loading && !hasResults && (
-        <Panel className="p-12 text-center text-muted-foreground">
+        <section className="surface-card p-12 text-center text-muted-foreground">
           No results found for "{q}".
-        </Panel>
+        </section>
       )}
 
       {!loading && filteredCustomers.length > 0 && (
-        <Panel className="overflow-hidden">
+        <section className="surface-card overflow-hidden">
           <div className="border-b border-border bg-muted/30 px-6 py-4">
             <h3 className="flex items-center gap-2 font-semibold">
               <Users className="size-4 text-primary" />
@@ -93,11 +93,11 @@ function SearchResultsPage() {
               </Link>
             ))}
           </div>
-        </Panel>
+        </section>
       )}
 
       {!loading && filteredWorkers.length > 0 && (
-        <Panel className="overflow-hidden">
+        <section className="surface-card overflow-hidden">
           <div className="border-b border-border bg-muted/30 px-6 py-4">
             <h3 className="flex items-center gap-2 font-semibold">
               <Wrench className="size-4 text-teal" />
@@ -121,11 +121,11 @@ function SearchResultsPage() {
               </Link>
             ))}
           </div>
-        </Panel>
+        </section>
       )}
 
       {!loading && filteredGroups.length > 0 && (
-        <Panel className="overflow-hidden">
+        <section className="surface-card overflow-hidden">
           <div className="border-b border-border bg-muted/30 px-6 py-4">
             <h3 className="flex items-center gap-2 font-semibold">
               <Users className="size-4 text-emerald-500" />
@@ -149,7 +149,7 @@ function SearchResultsPage() {
               </Link>
             ))}
           </div>
-        </Panel>
+        </section>
       )}
     </div>
   );

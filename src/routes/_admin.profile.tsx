@@ -14,12 +14,12 @@ import { adminService, formatDate } from "@/services/adminService";
 export const Route = createFileRoute("/_admin/profile")({
   head: () => ({
     meta: [
-      { title: "My Profile — FuelPoint Admin" },
+      { title: "My Profile — Vardan FuelOps Admin" },
       {
         name: "description",
         content: "Manage your admin account details, contact information and password.",
       },
-      { property: "og:title", content: "My Profile — FuelPoint Admin" },
+      { property: "og:title", content: "My Profile — Vardan FuelOps Admin" },
       {
         property: "og:description",
         content: "Admin account details, contact information and password settings.",

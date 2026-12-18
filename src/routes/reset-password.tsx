@@ -5,7 +5,6 @@ import {
   CheckCircle2,
   Eye,
   EyeOff,
-  Fuel,
   Loader2,
   Lock,
   ShieldAlert,
@@ -23,12 +22,12 @@ export const Route = createFileRoute("/reset-password")({
   }),
   head: () => ({
     meta: [
-      { title: "Reset Password — FuelPoint Admin" },
+      { title: "Reset Password — Vardan FuelOps Admin" },
       {
         name: "description",
-        content: "Reset your FuelPoint administrator password securely.",
+        content: "Reset your Vardan FuelOps administrator password securely.",
       },
-      { property: "og:title", content: "Reset Password — FuelPoint Admin" },
+      { property: "og:title", content: "Reset Password — Vardan FuelOps Admin" },
     ],
   }),
   component: ResetPasswordPage,
@@ -150,11 +149,13 @@ function ResetPasswordPage() {
       {/* Brand panel */}
       <div className="gradient-navy relative hidden flex-col justify-between p-12 text-white lg:flex">
         <div className="flex items-center gap-3">
-          <span className="flex size-11 items-center justify-center rounded-xl bg-white/10 ring-1 ring-white/20">
-            <Fuel className="size-5" />
-          </span>
+          <img
+            src="/logo.png"
+            alt="Vardan FuelOps"
+            className="size-11 shrink-0 rounded-xl object-cover ring-1 ring-white/20"
+          />
           <div>
-            <p className="font-semibold">FuelPoint</p>
+            <p className="font-semibold">Vardan FuelOps</p>
             <p className="text-xs text-white/60">Petrol pump management suite</p>
           </div>
         </div>
@@ -185,10 +186,12 @@ function ResetPasswordPage() {
         <div className="w-full max-w-sm">
           {/* Mobile brand header */}
           <div className="mb-8 flex items-center gap-3 lg:hidden">
-            <span className="gradient-brand flex size-10 items-center justify-center rounded-xl text-primary-foreground">
-              <Fuel className="size-5" />
-            </span>
-            <p className="font-semibold text-foreground">FuelPoint Admin</p>
+            <img
+              src="/logo.png"
+              alt="Vardan FuelOps"
+              className="size-10 shrink-0 rounded-xl object-cover ring-1 ring-border shadow-sm"
+            />
+            <p className="font-semibold text-foreground">Vardan FuelOps Admin</p>
           </div>
 
           {/* STATE 0: VALIDATING TOKEN */}

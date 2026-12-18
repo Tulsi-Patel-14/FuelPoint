@@ -1,6 +1,5 @@
 import { Link, createFileRoute } from "@tanstack/react-router";
 import {
-  AlertCircle,
   BadgePercent,
   CalendarClock,
   Clock,
@@ -59,12 +58,12 @@ import type { Transaction } from "@/services/types";
 export const Route = createFileRoute("/_admin/dashboard")({
   head: () => ({
     meta: [
-      { title: "Dashboard — FuelPoint Admin" },
+      { title: "Dashboard — Vardan FuelOps Admin" },
       {
         name: "description",
         content: "Live analytics for scans, discounts, customer registrations and worker activity.",
       },
-      { property: "og:title", content: "Dashboard — FuelPoint Admin" },
+      { property: "og:title", content: "Dashboard — Vardan FuelOps Admin" },
       {
         property: "og:description",
         content: "Live petrol pump analytics: scans, discounts, registrations and workers.",
@@ -188,9 +187,8 @@ function DashboardPage() {
 
   const activeShiftName = useMemo<string | null>(() => {
     if (shiftFilter === "all") return null;
-    if (shiftFilter === "current") return currentShift?.name ?? null;
     return shiftFilter;
-  }, [shiftFilter, currentShift]);
+  }, [shiftFilter]);
 
   const shiftTimingMap = useMemo(() => {
     const map = new Map<string, string>();
@@ -239,7 +237,6 @@ function DashboardPage() {
   }, [todayTxns, transactions, dashboardData]);
 
   const filteredTodayTransactions = useMemo<DashboardTransactionRow[]>(() => {
-    if (shiftFilter === "current" && !currentShift) return [];
     return mergedTodayTransactions
       .map((t) => {
         const info = resolveWorkerInfo(t);
@@ -258,10 +255,9 @@ function DashboardPage() {
         if (!activeShiftName) return true;
         return t.resolvedShift.trim().toLowerCase() === activeShiftName.trim().toLowerCase();
       });
-  }, [mergedTodayTransactions, resolveWorkerInfo, shiftFilter, currentShift, activeShiftName]);
+  }, [mergedTodayTransactions, resolveWorkerInfo, activeShiftName]);
 
   const filteredRecentTransactions = useMemo<DashboardTransactionRow[]>(() => {
-    if (shiftFilter === "current" && !currentShift) return [];
     return recent
       .map((t) => {
         const info = resolveWorkerInfo(t);
@@ -280,12 +276,10 @@ function DashboardPage() {
         if (!activeShiftName) return true;
         return t.resolvedShift.trim().toLowerCase() === activeShiftName.trim().toLowerCase();
       });
-  }, [recent, resolveWorkerInfo, shiftFilter, currentShift, activeShiftName]);
+  }, [recent, resolveWorkerInfo, activeShiftName]);
 
   // Table 1: Per-worker earnings & discounts for today (filtered by shift)
   const todayWorkerRows = useMemo<TodayWorkerRow[]>(() => {
-    if (shiftFilter === "current" && !currentShift) return [];
-
     const rowMap = new Map<string, TodayWorkerRow>();
 
     workers.forEach((w) => {
@@ -332,7 +326,7 @@ function DashboardPage() {
       if (b.transactions !== a.transactions) return b.transactions - a.transactions;
       return a.name.localeCompare(b.name);
     });
-  }, [workers, filteredTodayTransactions, resolveWorkerInfo, shiftFilter, currentShift, activeShiftName]);
+  }, [workers, filteredTodayTransactions, resolveWorkerInfo, activeShiftName]);
 
   const todayShiftTotals = useMemo(
     () =>
@@ -586,7 +580,7 @@ function DashboardPage() {
           actions={
             <div className="flex flex-wrap items-center gap-2">
               <Select value={shiftFilter} onValueChange={setShiftFilter}>
-                <SelectTrigger className="h-9 w-48 text-xs">
+                <SelectTrigger className="h-9 w-52 text-xs">
                   <div className="flex items-center gap-1.5 truncate">
                     <Clock className="size-3.5 shrink-0 text-muted-foreground" />
                     <SelectValue placeholder="All shifts" />
@@ -594,14 +588,17 @@ function DashboardPage() {
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">All shifts</SelectItem>
-                  <SelectItem value="current">
-                    Current shift{currentShift ? ` (${currentShift.name})` : ""}
-                  </SelectItem>
-                  {shiftOptions.map((opt) => (
-                    <SelectItem key={opt.id} value={opt.name}>
-                      {opt.name}
-                    </SelectItem>
-                  ))}
+                  {shiftOptions.map((opt) => {
+                    const isCurrent =
+                      currentShift &&
+                      opt.name.trim().toLowerCase() === currentShift.name.trim().toLowerCase();
+                    return (
+                      <SelectItem key={opt.id} value={opt.name}>
+                        {opt.name}
+                        {isCurrent ? " (Current shift)" : ""}
+                      </SelectItem>
+                    );
+                  })}
                 </SelectContent>
               </Select>
               <Button asChild variant="outline" size="sm">
@@ -610,21 +607,6 @@ function DashboardPage() {
             </div>
           }
         >
-          {shiftFilter === "current" && !currentShift && (
-            <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-warning/30 bg-warning/10 px-3 py-2 text-xs text-foreground">
-              <span className="flex items-center gap-1.5">
-                <AlertCircle className="size-3.5 text-warning shrink-0" />
-                Current shift cannot be detected because shift start/end timings are not configured yet.
-              </span>
-              <Link
-                to="/settings"
-                className="font-semibold text-primary hover:underline"
-              >
-                Configure shifts in Settings →
-              </Link>
-            </div>
-          )}
-
           <DataTable
             rows={todayWorkerRows}
             columns={workerColumns}
