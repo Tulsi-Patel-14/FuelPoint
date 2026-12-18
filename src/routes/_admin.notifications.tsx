@@ -1,4 +1,4 @@
-import { Link, createFileRoute } from "@tanstack/react-router";
+import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
 import { ArrowDownLeft, ArrowUpRight, Bell, Check, CheckCheck, ChevronLeft, ChevronRight, ExternalLink, Eye, Fuel, Megaphone, Send, Tags, UserPlus, Wrench } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -25,15 +25,18 @@ import {
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_admin/notifications")({
+  validateSearch: (search: Record<string, unknown>) => ({
+    highlight: (search["highlight"] as string) || undefined,
+  }),
   head: () => ({
     meta: [
-      { title: "Notifications — FuelPoint Admin" },
+      { title: "Notifications — Vardan FuelOps Admin" },
       {
         name: "description",
         content:
           "Admin notification centre: new customer registrations awaiting group assignment and system alerts.",
       },
-      { property: "og:title", content: "Notifications — FuelPoint Admin" },
+      { property: "og:title", content: "Notifications — Vardan FuelOps Admin" },
       {
         property: "og:description",
         content: "Registrations awaiting group assignment, worker alerts and system updates.",
@@ -105,9 +108,13 @@ const AUDIENCE_BADGE: Record<string, string> = {
 const PAGE_SIZE = 5;
 
 function NotificationsPage() {
+  const searchParams = Route.useSearch();
+  const navigate = useNavigate();
   const { notifications, markRead, markAllRead, refreshNotifications, customers } = useAdmin();
   const [filter, setFilter] = useState<string>("all");
   const [page, setPage] = useState<number>(1);
+  const [highlightedId, setHighlightedId] = useState<string | null>(null);
+  const itemRefs = useRef<Map<string, HTMLLIElement | null>>(new Map());
 
   useEffect(() => {
     void refreshNotifications();
@@ -229,6 +236,7 @@ function NotificationsPage() {
   };
 
   const sentCount = notifications.filter((n) => isSentNotification(n)).length;
+  const readCount = notifications.filter((n) => n.read).length;
   const registrationCount = notifications.filter((n) => n.type === "registration").length;
 
   const list = notifications.filter((n) =>
@@ -243,6 +251,48 @@ function NotificationsPage() {
   const safePage = Math.min(page, totalPages);
   const startIdx = (safePage - 1) * PAGE_SIZE;
   const paginatedList = list.slice(startIdx, startIdx + PAGE_SIZE);
+
+  useEffect(() => {
+    const targetId = searchParams.highlight;
+    if (!targetId || notifications.length === 0) return;
+
+    const existsInAll = notifications.some((n) => n.id === targetId);
+    if (!existsInAll) return;
+
+    const idxInCurrent = list.findIndex((n) => n.id === targetId);
+    if (idxInCurrent === -1) {
+      if (filter !== "all") {
+        setFilter("all");
+      }
+      return;
+    }
+
+    const targetPage = Math.floor(idxInCurrent / PAGE_SIZE) + 1;
+    if (safePage !== targetPage) {
+      setPage(targetPage);
+      return;
+    }
+
+    const rafId = window.requestAnimationFrame(() => {
+      const el = itemRefs.current.get(targetId);
+      if (el) {
+        el.scrollIntoView({ behavior: "smooth", block: "center" });
+        setHighlightedId(targetId);
+        void navigate({
+          to: "/notifications",
+          search: { highlight: undefined },
+          replace: true,
+        });
+      }
+    });
+    return () => window.cancelAnimationFrame(rafId);
+  }, [searchParams.highlight, notifications, list, filter, safePage, navigate]);
+
+  useEffect(() => {
+    if (!highlightedId) return;
+    const timer = window.setTimeout(() => setHighlightedId(null), 3000);
+    return () => window.clearTimeout(timer);
+  }, [highlightedId]);
 
   return (
     <>
@@ -432,7 +482,9 @@ function NotificationsPage() {
                 ? notifications.length
                 : f.key === "sent"
                   ? sentCount
-                  : registrationCount;
+                  : f.key === "read"
+                    ? readCount
+                    : registrationCount;
             return (
               <button
                 key={f.key}
@@ -459,12 +511,20 @@ function NotificationsPage() {
             return (
               <li
                 key={n.id}
+                ref={(el) => {
+                  if (el) {
+                    itemRefs.current.set(n.id, el);
+                  } else {
+                    itemRefs.current.delete(n.id);
+                  }
+                }}
                 className={cn(
-                  "flex flex-wrap items-start gap-3 border-l-2 px-3 py-4",
+                  "flex flex-wrap items-start gap-3 border-l-2 px-3 py-4 transition-all",
                   sent
                     ? "border-l-sky-500/70 bg-sky-500/[0.03]"
                     : "border-l-emerald-500/80 bg-emerald-500/[0.04]",
                   !n.read && !sent && "bg-emerald-500/[0.08]",
+                  highlightedId === n.id && "ring-2 ring-primary bg-primary/10 rounded-md",
                 )}
               >
                 <span

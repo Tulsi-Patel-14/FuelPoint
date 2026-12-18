@@ -60,8 +60,6 @@ interface WorkerFormErrors {
   name?: string | undefined;
   phone?: string | undefined;
   email?: string | undefined;
-  password?: string | undefined;
-  confirmPassword?: string | undefined;
   shift?: string | undefined;
   status?: string | undefined;
 }
@@ -75,12 +73,12 @@ export const Route = createFileRoute("/_admin/workers")({
   },
   head: () => ({
     meta: [
-      { title: "Workers — FuelPoint Admin" },
+      { title: "Workers — Vardan FuelOps Admin" },
       {
         name: "description",
         content: "Manage pump workers, monitor scans, transactions handled and discount processed.",
       },
-      { property: "og:title", content: "Workers — FuelPoint Admin" },
+      { property: "og:title", content: "Workers — Vardan FuelOps Admin" },
       {
         property: "og:description",
         content: "Worker performance: scans, customers scanned and discount processed.",
@@ -147,7 +145,6 @@ function WorkersPage() {
   }, [searchParams.highlight, tableWorkers, workers]);
   
   const [editingWorker, setEditingWorker] = useState<Worker | null>(null);
-  const [confirmPassword, setConfirmPassword] = useState("");
   const [errors, setErrors] = useState<WorkerFormErrors>({});
   
   const [isSaving, setIsSaving] = useState(false);
@@ -292,9 +289,12 @@ function WorkersPage() {
               .slice(0, 2)
               .toUpperCase() || "W"}
           </span>
-          <span className="truncate font-medium text-foreground">
-            {w.name}
-          </span>
+          <div className="min-w-0">
+            <p className="truncate font-medium text-foreground">{w.name}</p>
+            {w.phone && (
+              <p className="truncate text-xs text-muted-foreground">{w.phone}</p>
+            )}
+          </div>
         </div>
       ),
     },
@@ -369,8 +369,7 @@ function WorkersPage() {
             className="size-8"
             onClick={() => {
               setErrors({});
-              setConfirmPassword("");
-              setEditingWorker({ ...w, password: "" });
+              setEditingWorker({ ...w });
             }}
           >
             <Pencil className="size-4" />
@@ -428,13 +427,6 @@ function WorkersPage() {
       }
     }
 
-    if (editingWorker.password) {
-      if (editingWorker.password !== confirmPassword) {
-        newErrors.confirmPassword = "Passwords do not match.";
-        newErrors.password = "Passwords do not match.";
-      }
-    }
-
     if (!editingWorker.shift) newErrors.shift = "Shift is required.";
     if (!editingWorker.status) newErrors.status = "Status is required.";
 
@@ -451,7 +443,6 @@ function WorkersPage() {
           <Button
             onClick={() => {
               setErrors({});
-              setConfirmPassword("");
               setEditingWorker({
                 id: "",
                 name: "",
@@ -465,7 +456,6 @@ function WorkersPage() {
                 transactions: 0,
                 discountProcessed: 0,
                 lastActivity: new Date().toISOString(),
-                password: "",
               });
             }}
           >
@@ -581,8 +571,16 @@ function WorkersPage() {
               <DialogHeader>
                 <DialogTitle>{selected.name}</DialogTitle>
                 <DialogDescription>
-                  {selected.email} · {selected.id} · {selected.shift} shift
-                  {formatShiftTiming(selected.shift) ? ` (${formatShiftTiming(selected.shift)})` : ""} · joined {formatDate(selected.joinedAt)}
+                  {[
+                    selected.phone,
+                    selected.email,
+                    selected.shift
+                      ? `${selected.shift} shift${formatShiftTiming(selected.shift) ? ` (${formatShiftTiming(selected.shift)})` : ""}`
+                      : "",
+                    `joined ${formatDate(selected.joinedAt)}`,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
                 </DialogDescription>
               </DialogHeader>
 
@@ -651,8 +649,7 @@ function WorkersPage() {
                     variant="outline"
                     onClick={() => {
                       setErrors({});
-                      setConfirmPassword("");
-                      setEditingWorker({ ...selected, password: "" });
+                      setEditingWorker({ ...selected });
                       closeSelected();
                     }}
                   >
@@ -727,42 +724,6 @@ function WorkersPage() {
                 </div>
                 <div className="grid grid-cols-2 gap-4">
                   <div className="space-y-2">
-                    <Label htmlFor="w-password">
-                      {editingWorker.id ? "New Password" : "Password"}
-                    </Label>
-                    <Input
-                      id="w-password"
-                      type="password"
-                      placeholder={editingWorker.id ? "Leave blank to keep unchanged" : "Create password"}
-                      value={editingWorker.password || ""}
-                      onChange={(e) => {
-                        setEditingWorker({ ...editingWorker, password: e.target.value });
-                        if (errors.password) setErrors({ ...errors, password: "" });
-                      }}
-                      className={errors.password ? "border-destructive" : ""}
-                    />
-                    {errors.password && <p className="mt-1 text-xs text-destructive">{errors.password}</p>}
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="w-confirm-password">
-                      Confirm Password 
-                    </Label>
-                    <Input
-                      id="w-confirm-password"
-                      type="password"
-                      placeholder="Re-enter password"
-                      value={confirmPassword}
-                      onChange={(e) => {
-                        setConfirmPassword(e.target.value);
-                        if (errors.confirmPassword) setErrors({ ...errors, confirmPassword: "" });
-                      }}
-                      className={errors.confirmPassword ? "border-destructive" : ""}
-                    />
-                    {errors.confirmPassword && <p className="mt-1 text-xs text-destructive">{errors.confirmPassword}</p>}
-                  </div>
-                </div>
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="space-y-2">
                     <Label>Shift <span className="text-destructive">*</span></Label>
                     <Select
                       value={editingWorker.shift}
@@ -814,7 +775,6 @@ function WorkersPage() {
               <div className="mt-6 flex justify-end gap-3">
                 <Button variant="outline" onClick={() => {
                   setEditingWorker(null);
-                  setConfirmPassword("");
                   setErrors({});
                 }}>
                   Cancel
@@ -829,16 +789,14 @@ function WorkersPage() {
                     try {
                       if (!workerToSave.id) {
                         delete (workerToSave as any).id;
-                      } else if (!workerToSave.password) {
-                        delete (workerToSave as any).password;
                       }
+                      delete (workerToSave as any).password;
                       
                       await saveWorker(workerToSave);
                       await Promise.all([fetchTableWorkers(), fetchSummary()]);
                       if (getWorkers) getWorkers({ all: true }).catch(() => {});
                       toast.success(editingWorker.id ? "Worker updated successfully" : "Worker created successfully");
                       setEditingWorker(null);
-                      setConfirmPassword("");
                       setErrors({});
                     } catch (err: any) {
                       toast.error(err.message || "Failed to save worker");

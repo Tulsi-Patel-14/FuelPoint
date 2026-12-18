@@ -94,7 +94,9 @@ export function AdminProvider({ children }: { children: ReactNode }) {
       if (token && isAuthed) {
         try {
           // Check token expiry
-          const payload = JSON.parse(atob(token.split(".")[1]));
+          const payloadPart = token.split(".")[1];
+          if (!payloadPart) throw new Error("Invalid token");
+          const payload = JSON.parse(atob(payloadPart));
           if (payload.exp && payload.exp * 1000 > Date.now()) {
             setAuthed(true);
           } else {
@@ -134,14 +136,7 @@ export function AdminProvider({ children }: { children: ReactNode }) {
         setWorkers(results[4] || []);
         setShifts(Array.isArray(results[6]) ? results[6] : []);
         
-        const rawTx = results[5];
-        if (rawTx && rawTx.data && Array.isArray(rawTx.data)) {
-          setTransactions(rawTx.data);
-        } else if (Array.isArray(rawTx)) {
-          setTransactions(rawTx);
-        } else {
-          setTransactions([]);
-        }
+        setTransactions(Array.isArray(results[5]) ? results[5] : []);
       } catch (err: any) {
         console.error("Failed to load admin data", err);
         if (err.message?.includes("401")) {

@@ -1,5 +1,5 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { ArrowRight, CheckCircle2, Eye, EyeOff, Fuel, Loader2, Lock, Mail, ShieldCheck } from "lucide-react";
+import { ArrowRight, CheckCircle2, Eye, EyeOff, Loader2, Lock, Mail, ShieldCheck } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -20,16 +20,16 @@ import { adminService } from "@/services/adminService";
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Admin Sign In — FuelPoint Console" },
+      { title: "Admin Sign In — Vardan FuelOps Console" },
       {
         name: "description",
         content:
           "Secure sign in for petrol pump administrators managing customers, workers and discount groups.",
       },
-      { property: "og:title", content: "Admin Sign In — FuelPoint Console" },
+      { property: "og:title", content: "Admin Sign In — Vardan FuelOps Console" },
       {
         property: "og:description",
-        content: "Secure sign in for the FuelPoint petrol pump admin console.",
+        content: "Secure sign in for the Vardan FuelOps petrol pump admin console.",
       },
     ],
   }),
@@ -95,7 +95,7 @@ function LoginPage() {
     try {
       await login(email.trim(), password, remember);
       toast.success("Signed in successfully", {
-        description: "Welcome back to the FuelPoint Admin Console.",
+        description: "Welcome back to the Vardan FuelOps Admin Console.",
       });
       navigate({ to: "/dashboard" });
     } catch (err: any) {
@@ -125,11 +125,13 @@ function LoginPage() {
 
         {/* Brand header */}
         <div className="relative z-10 flex items-center gap-3">
-          <span className="flex size-11 items-center justify-center rounded-xl bg-white/10 shadow-inner ring-1 ring-white/20">
-            <Fuel className="size-5 text-white" />
-          </span>
+          <img
+            src="/logo.png"
+            alt="Vardan FuelOps"
+            className="size-11 shrink-0 rounded-xl object-cover shadow-inner ring-1 ring-white/20"
+          />
           <div>
-            <p className="font-semibold text-white">FuelPoint</p>
+            <p className="font-semibold text-white">Vardan FuelOps</p>
             <p className="text-xs text-white/65">Fuel Station Management Platform</p>
           </div>
         </div>
@@ -211,10 +213,12 @@ function LoginPage() {
       <div className="flex items-center justify-center bg-background px-5 py-12 sm:px-10">
         <div className="w-full max-w-sm">
           <div className="mb-8 flex items-center gap-3 lg:hidden">
-            <span className="gradient-brand flex size-10 items-center justify-center rounded-xl text-primary-foreground">
-              <Fuel className="size-5" />
-            </span>
-            <p className="font-semibold text-foreground">FuelPoint Admin</p>
+            <img
+              src="/logo.png"
+              alt="Vardan FuelOps"
+              className="size-10 shrink-0 rounded-xl object-cover ring-1 ring-border shadow-sm"
+            />
+            <p className="font-semibold text-foreground">Vardan FuelOps Admin</p>
           </div>
 
           <h2 className="text-2xl font-bold text-foreground">Admin sign in</h2>
